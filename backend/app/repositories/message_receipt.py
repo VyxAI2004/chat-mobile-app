@@ -1,0 +1,62 @@
+from __future__ import annotations
+
+from datetime import datetime
+from uuid import UUID
+
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.models.message_receipt import MessageReceipt
+
+from .base import BaseRepository
+
+
+class MessageReceiptRepository(
+    BaseRepository[MessageReceipt, BaseModel, BaseModel]
+):
+    def __init__(self, db: Session) -> None:
+        super().__init__(MessageReceipt, db)
+
+    def get_receipt(
+        self, message_id: UUID, user_id: UUID
+    ) -> MessageReceipt | None:
+        return self.db.get(MessageReceipt, (message_id, user_id))
+
+    def mark_delivered(
+        self, message_id: UUID, user_id: UUID, delivered_at: datetime
+    ) -> MessageReceipt:
+        receipt = self.get_receipt(message_id, user_id)
+        if receipt is None:
+            return self.create(
+                {
+                    "message_id": message_id,
+                    "user_id": user_id,
+                    "delivered_at": delivered_at,
+                    "read_at": None,
+                }
+            )
+        if receipt.delivered_at is None:
+            receipt.delivered_at = delivered_at
+            self.db.flush()
+            self.db.refresh(receipt)
+        return receipt
+
+    def mark_read(
+        self, message_id: UUID, user_id: UUID, read_at: datetime
+    ) -> MessageReceipt:
+        receipt = self.get_receipt(message_id, user_id)
+        if receipt is None:
+            return self.create(
+                {
+                    "message_id": message_id,
+                    "user_id": user_id,
+                    "delivered_at": read_at,
+                    "read_at": read_at,
+                }
+            )
+        receipt.read_at = read_at
+        if receipt.delivered_at is None:
+            receipt.delivered_at = read_at
+        self.db.flush()
+        self.db.refresh(receipt)
+        return receipt
