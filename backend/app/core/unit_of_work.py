@@ -1,6 +1,15 @@
-from contextlib import AbstractContextManager
-from sqlalchemy.orm import Session
 import logging
+from contextlib import AbstractContextManager
+
+from sqlalchemy.orm import Session
+
+from app.repositories import (
+    ConversationMemberRepository,
+    ConversationRepository,
+    MessageReceiptRepository,
+    MessageRepository,
+    UserRepository,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -11,8 +20,11 @@ class UnitOfWork(AbstractContextManager):
         self.db: Session = db
         self.read_only = read_only
         self._committed = False
-        # Register repositories here as new models are added, e.g.:
-        # self.users = UserRepository(self.db)
+        self.users = UserRepository(db)
+        self.conversations = ConversationRepository(db)
+        self.conversation_members = ConversationMemberRepository(db)
+        self.messages = MessageRepository(db)
+        self.message_receipts = MessageReceiptRepository(db)
 
     def __call__(self):
         return self
@@ -41,7 +53,6 @@ class UnitOfWork(AbstractContextManager):
             raise
 
     def _safe_rollback(self) -> None:
-        """Rollback không được làm mất lỗi gốc đang được xử lý."""
         try:
             self.db.rollback()
         except Exception:
