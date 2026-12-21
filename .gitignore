@@ -1,0 +1,26 @@
+# Build outputs & caches
+build/
+app/build/
+.gradle/
+.idea/
+.DS_Store
+
+# Local properties & keystores
+local.properties
+*.jks
+*.keystore
+keystore.properties
+
+# Environment & config
+.env
+.env.*
+!.env.example
+!.env.production.example
+
+# Python & Backend temp
+__pycache__/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+storage/
