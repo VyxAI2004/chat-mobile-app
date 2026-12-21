@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 
 from app.core.logger import service_boundary
 from app.core.security import (
@@ -26,13 +27,24 @@ class AuthService:
                     status_code=status.HTTP_409_CONFLICT,
                     detail="Phone already registered",
                 )
-            user = self.uow.users.create(
-                {
-                    "phone": payload.phone,
-                    "display_name": payload.display_name,
-                    "password_hash": get_password_hash(payload.password),
-                }
-            )
+            try:
+                with self.uow.db.begin_nested():
+                    user = self.uow.users.create(
+                        {
+                            "phone": payload.phone,
+                            "display_name": payload.display_name,
+                            "password_hash": get_password_hash(
+                                payload.password
+                            ),
+                        }
+                    )
+            except IntegrityError:
+                if self.uow.users.get_by_phone(payload.phone) is None:
+                    raise
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Phone already registered",
+                )
             return AuthResponse(
                 access_token=create_access_token(user.id),
                 user=UserResponse.model_validate(user),

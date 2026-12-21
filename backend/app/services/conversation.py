@@ -76,16 +76,13 @@ class ConversationService(
             self.uow.message_receipts.mark_read(
                 target.id, current_user_id, read_at
             )
-            messages = self.uow.messages.list_before(
-                conversation_id,
-                before_ms=target.server_time_ms + 1,
-                limit=1000,
+            self.uow.message_receipts.mark_read_through(
+                conversation_id=conversation_id,
+                user_id=current_user_id,
+                server_time_ms=target.server_time_ms,
+                message_id=target.id,
+                read_at=read_at,
             )
-            for message in messages:
-                if message.sender_id != current_user_id:
-                    self.uow.message_receipts.mark_read(
-                        message.id, current_user_id, read_at
-                    )
             receipt = self.uow.message_receipts.get_receipt(
                 target.id, current_user_id
             )
@@ -122,6 +119,7 @@ class ConversationService(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="User not found",
             )
+        self.uow.users.lock_by_ids([current_user_id, peer_user_id])
         existing = self.uow.conversations.get_direct_conversation(
             current_user_id, peer_user_id
         )

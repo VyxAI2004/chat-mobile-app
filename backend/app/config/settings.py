@@ -50,6 +50,7 @@ class Settings(BaseSettings):
         "audio/x-wav",
         "audio/aac",
         "video/mp4",
+        "application/msword",
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/zip",

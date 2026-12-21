@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import desc, func, select
+from sqlalchemy import and_, desc, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models.message import Message
@@ -31,13 +31,25 @@ class MessageRepository(
         conversation_id: UUID,
         *,
         before_ms: int | None = None,
+        before_id: UUID | None = None,
         limit: int = 50,
     ) -> list[Message]:
         stmt = self._get_query().where(
             Message.conversation_id == conversation_id
         )
         if before_ms is not None:
-            stmt = stmt.where(Message.server_time_ms < before_ms)
+            if before_id is None:
+                stmt = stmt.where(Message.server_time_ms < before_ms)
+            else:
+                stmt = stmt.where(
+                    or_(
+                        Message.server_time_ms < before_ms,
+                        and_(
+                            Message.server_time_ms == before_ms,
+                            Message.id < before_id,
+                        ),
+                    )
+                )
         stmt = (
             stmt.order_by(desc(Message.server_time_ms), desc(Message.id))
             .limit(limit)

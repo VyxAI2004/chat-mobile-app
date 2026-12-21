@@ -4,6 +4,7 @@ import time
 from uuid import UUID
 
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 
 from app.core.logger import service_boundary
 from app.core.unit_of_work import UnitOfWork
@@ -31,31 +32,36 @@ class MessageService(
             client_id = str(payload.client_id)
             existing = self.uow.messages.get_by_client_id(client_id)
             if existing is not None:
-                if (
-                    existing.conversation_id != conversation_id
-                    or existing.sender_id != current_user_id
-                ):
-                    raise HTTPException(
-                        status_code=status.HTTP_409_CONFLICT,
-                        detail="client_id already used",
-                    )
+                self._validate_duplicate(
+                    existing, conversation_id, current_user_id
+                )
                 return MessageResponse.model_validate(existing), False, []
-            message = self.uow.messages.create(
-                {
-                    "client_id": client_id,
-                    "conversation_id": conversation_id,
-                    "sender_id": current_user_id,
-                    "type": payload.type,
-                    "text": payload.text,
-                    "media_url": payload.media_url,
-                    "file_name": payload.file_name,
-                    "mime_type": payload.mime_type,
-                    "duration_ms": payload.duration_ms,
-                    "latitude": payload.latitude,
-                    "longitude": payload.longitude,
-                    "server_time_ms": int(time.time() * 1000),
-                }
-            )
+            try:
+                with self.uow.db.begin_nested():
+                    message = self.uow.messages.create(
+                        {
+                            "client_id": client_id,
+                            "conversation_id": conversation_id,
+                            "sender_id": current_user_id,
+                            "type": payload.type,
+                            "text": payload.text,
+                            "media_url": payload.media_url,
+                            "file_name": payload.file_name,
+                            "mime_type": payload.mime_type,
+                            "duration_ms": payload.duration_ms,
+                            "latitude": payload.latitude,
+                            "longitude": payload.longitude,
+                            "server_time_ms": int(time.time() * 1000),
+                        }
+                    )
+            except IntegrityError:
+                existing = self.uow.messages.get_by_client_id(client_id)
+                if existing is None:
+                    raise
+                self._validate_duplicate(
+                    existing, conversation_id, current_user_id
+                )
+                return MessageResponse.model_validate(existing), False, []
             members = self.uow.conversation_members.list_by_conversation(
                 conversation_id
             )
@@ -75,6 +81,19 @@ class MessageService(
                 )
             return MessageResponse.model_validate(message), True, recipient_ids
 
+    @staticmethod
+    def _validate_duplicate(
+        existing: Message, conversation_id: UUID, sender_id: UUID
+    ) -> None:
+        if (
+            existing.conversation_id != conversation_id
+            or existing.sender_id != sender_id
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="client_id already used",
+            )
+
     @service_boundary("List messages")
     def list_messages(
         self,
@@ -82,6 +101,7 @@ class MessageService(
         conversation_id: UUID,
         *,
         before_ms: int | None = None,
+        before_id: UUID | None = None,
         limit: int = 50,
     ) -> list[MessageResponse]:
         with self.uow:
@@ -89,6 +109,7 @@ class MessageService(
             messages = self.uow.messages.list_before(
                 conversation_id,
                 before_ms=before_ms,
+                before_id=before_id,
                 limit=max(1, min(limit, 100)),
             )
             return [MessageResponse.model_validate(m) for m in messages]

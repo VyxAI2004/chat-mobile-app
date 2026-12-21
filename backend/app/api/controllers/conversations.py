@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query, status
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies.security import CurrentUser
@@ -54,10 +54,20 @@ def list_messages(
     current_user: CurrentUser,
     service: MessageServiceDep,
     before: int | None = Query(default=None),
+    before_id: UUID | None = Query(default=None),
     limit: int = Query(default=50, ge=1, le=100),
 ) -> list[MessageResponse]:
+    if before_id is not None and before is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="before is required when before_id is provided",
+        )
     return service.list_messages(
-        current_user.id, conversation_id, before_ms=before, limit=limit
+        current_user.id,
+        conversation_id,
+        before_ms=before,
+        before_id=before_id,
+        limit=limit,
     )
 
 

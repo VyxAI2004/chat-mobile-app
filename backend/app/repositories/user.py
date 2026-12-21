@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from sqlalchemy import or_
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.models.user import User
@@ -19,6 +19,15 @@ class UserRepository(BaseRepository[User, RegisterRequest, UserUpdateRequest]):
     def get_by_phone(self, phone: str) -> User | None:
         stmt = self._get_query().where(User.phone == phone)
         return self.db.execute(stmt).scalars().first()
+
+    def lock_by_ids(self, user_ids: list[UUID]) -> None:
+        statement = (
+            select(User.id)
+            .where(User.id.in_(user_ids))
+            .order_by(User.id)
+            .with_for_update()
+        )
+        self.db.execute(statement).all()
 
     def search_users(
         self,

@@ -12,6 +12,7 @@ from app.api.dependencies.services import (
     MediaServiceDep,
     MessageServiceDep,
 )
+from app.config.settings import settings
 from app.schemas.dto.media import MediaUploadResponse
 
 router = APIRouter(prefix="/media", tags=["media"])
@@ -31,12 +32,15 @@ async def upload_media(
     file: Annotated[UploadFile, File()],
     service: MediaServiceDep,
 ) -> MediaUploadResponse:
-    data = await file.read()
-    return service.upload(
-        file_name=file.filename or "upload",
-        mime_type=file.content_type or "application/octet-stream",
-        data=data,
-    )
+    try:
+        data = await file.read(settings.MAX_FILE_SIZE_BYTES + 1)
+        return service.upload(
+            file_name=file.filename or "upload",
+            mime_type=file.content_type or "application/octet-stream",
+            data=data,
+        )
+    finally:
+        await file.close()
 
 
 @router.get("/{stored_name}")

@@ -4,8 +4,10 @@ from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel
+from sqlalchemy import and_, func, or_, select, update
 from sqlalchemy.orm import Session
 
+from app.models.message import Message
 from app.models.message_receipt import MessageReceipt
 
 from .base import BaseRepository
@@ -54,9 +56,50 @@ class MessageReceiptRepository(
                     "read_at": read_at,
                 }
             )
-        receipt.read_at = read_at
+        if receipt.read_at is None:
+            receipt.read_at = read_at
         if receipt.delivered_at is None:
             receipt.delivered_at = read_at
         self.db.flush()
         self.db.refresh(receipt)
         return receipt
+
+    def mark_read_through(
+        self,
+        *,
+        conversation_id: UUID,
+        user_id: UUID,
+        server_time_ms: int,
+        message_id: UUID,
+        read_at: datetime,
+    ) -> None:
+        message_ids = (
+            select(Message.id)
+            .where(
+                Message.conversation_id == conversation_id,
+                Message.sender_id != user_id,
+                or_(
+                    Message.server_time_ms < server_time_ms,
+                    and_(
+                        Message.server_time_ms == server_time_ms,
+                        Message.id <= message_id,
+                    ),
+                ),
+            )
+        )
+        statement = (
+            update(MessageReceipt)
+            .where(
+                MessageReceipt.user_id == user_id,
+                MessageReceipt.message_id.in_(message_ids),
+                MessageReceipt.read_at.is_(None),
+            )
+            .values(
+                read_at=read_at,
+                delivered_at=func.coalesce(
+                    MessageReceipt.delivered_at, read_at
+                ),
+            )
+        )
+        self.db.execute(statement)
+        self.db.flush()
