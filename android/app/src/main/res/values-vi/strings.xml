@@ -13,6 +13,16 @@
     <string name="login_success">Đăng nhập thành công với tài khoản %1$s.</string>
     <string name="session_restore_error">Không thể khôi phục phiên đăng nhập. Vui lòng đăng nhập lại.</string>
     <string name="inbox_empty_state">Chưa có cuộc trò chuyện nào.</string>
+    <string name="inbox_load_error">Không thể tải cuộc trò chuyện. Hãy kiểm tra kết nối và thử lại.</string>
+    <string name="retry">Thử lại</string>
+    <string name="conversation_direct">Trò chuyện riêng</string>
+    <string name="conversation_untitled_group">Trò chuyện nhóm</string>
+    <string name="conversation_no_messages">Chưa có tin nhắn.</string>
+    <string name="message_image_preview">Ảnh</string>
+    <string name="message_audio_preview">Tin nhắn thoại</string>
+    <string name="message_file_preview">Tệp</string>
+    <string name="message_location_preview">Vị trí</string>
+    <string name="message_unknown_preview">Tin nhắn mới</string>
     <string name="register">Đăng ký</string>
     <string name="phone_number">Số điện thoại</string>
     <string name="password">Mật khẩu</string>

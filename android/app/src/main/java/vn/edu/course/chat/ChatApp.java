@@ -8,11 +8,13 @@ import java.security.GeneralSecurityException;
 import vn.edu.course.chat.data.remote.ApiClient;
 import vn.edu.course.chat.data.remote.ApiService;
 import vn.edu.course.chat.data.repository.AuthRepository;
+import vn.edu.course.chat.data.repository.ConversationRepository;
 import vn.edu.course.chat.session.TokenStore;
 
 public class ChatApp extends Application {
     private ApiService apiService;
     private AuthRepository authRepository;
+    private ConversationRepository conversationRepository;
     private TokenStore tokenStore;
 
     @Override
@@ -21,6 +23,7 @@ public class ChatApp extends Application {
         tokenStore = new TokenStore(this);
         apiService = ApiClient.create(BuildConfig.BASE_URL, tokenStore);
         authRepository = new AuthRepository(apiService, tokenStore);
+        conversationRepository = new ConversationRepository(apiService);
     }
 
     public ApiService getApiService() {
@@ -29,6 +32,10 @@ public class ChatApp extends Application {
 
     public AuthRepository getAuthRepository() {
         return authRepository;
+    }
+
+    public ConversationRepository getConversationRepository() {
+        return conversationRepository;
     }
 
     public boolean hasStoredSession() throws GeneralSecurityException, IOException {
