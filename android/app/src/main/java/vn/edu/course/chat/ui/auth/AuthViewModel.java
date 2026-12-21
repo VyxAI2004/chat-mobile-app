@@ -42,7 +42,6 @@ public class AuthViewModel extends AndroidViewModel {
         authRepository.login(phone, password, new AuthRepository.LoginCallback() {
             @Override
             public void onSuccess(AuthResponseDto response) {
-                ((ChatApp) getApplication()).setAccessToken(response.accessToken);
                 loading.postValue(false);
                 loginResult.postValue(response);
             }

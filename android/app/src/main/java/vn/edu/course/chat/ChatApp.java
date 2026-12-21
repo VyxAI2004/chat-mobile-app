@@ -5,17 +5,18 @@ import android.app.Application;
 import vn.edu.course.chat.data.remote.ApiClient;
 import vn.edu.course.chat.data.remote.ApiService;
 import vn.edu.course.chat.data.repository.AuthRepository;
+import vn.edu.course.chat.session.TokenStore;
 
 public class ChatApp extends Application {
     private ApiService apiService;
     private AuthRepository authRepository;
-    private volatile String accessToken;
 
     @Override
     public void onCreate() {
         super.onCreate();
-        apiService = ApiClient.create(BuildConfig.BASE_URL);
-        authRepository = new AuthRepository(apiService);
+        TokenStore tokenStore = new TokenStore(this);
+        apiService = ApiClient.create(BuildConfig.BASE_URL, tokenStore);
+        authRepository = new AuthRepository(apiService, tokenStore);
     }
 
     public ApiService getApiService() {
@@ -24,13 +25,5 @@ public class ChatApp extends Application {
 
     public AuthRepository getAuthRepository() {
         return authRepository;
-    }
-
-    public String getAccessToken() {
-        return accessToken;
-    }
-
-    public void setAccessToken(String accessToken) {
-        this.accessToken = accessToken;
     }
 }
