@@ -1,6 +1,9 @@
 <resources>
     <string name="app_name">Ứng Dụng Chat</string>
     <string name="login">Đăng nhập</string>
+    <string name="login_welcome">Chào mừng bạn trở lại</string>
+    <string name="login_subtitle">Đăng nhập để tiếp tục trò chuyện.</string>
+    <string name="register_prompt">Chưa có tài khoản? Đăng ký</string>
     <string name="register">Đăng ký</string>
     <string name="phone_number">Số điện thoại</string>
     <string name="password">Mật khẩu</string>
