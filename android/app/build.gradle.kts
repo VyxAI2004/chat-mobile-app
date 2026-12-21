@@ -7,12 +7,26 @@ plugins {
     alias(libs.plugins.room)
 }
 
-val localPropertiesFile = rootProject.file("../local.properties")
+fun asBuildConfigString(value: String): String =
+    "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
+
+val localPropertiesFile = rootProject.file("local.properties")
 val localProperties = Properties()
 if (localPropertiesFile.exists()) {
     localProperties.load(localPropertiesFile.inputStream())
 }
 val mapsApiKey = localProperties.getProperty("MAPS_API_KEY", "")
+val configuredReleaseBaseUrl = localProperties.getProperty("API_BASE_URL")?.trim()
+val releaseBaseUrl = if (configuredReleaseBaseUrl.isNullOrBlank()) {
+    logger.warn("API_BASE_URL is not set in android/local.properties; Release will use https://example.invalid/.")
+    "https://example.invalid/"
+} else {
+    configuredReleaseBaseUrl
+}
+
+if (!releaseBaseUrl.startsWith("https://", ignoreCase = true)) {
+    throw GradleException("API_BASE_URL must use HTTPS.")
+}
 
 android {
     namespace = "vn.edu.course.chat"
@@ -26,13 +40,21 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField("String", "MAPS_API_KEY", "\"$mapsApiKey\"")
+        buildConfigField("String", "MAPS_API_KEY", asBuildConfigString(mapsApiKey))
         manifestPlaceholders["MAPS_API_KEY"] = mapsApiKey
     }
 
     buildTypes {
+        debug {
+            buildConfigField(
+                "String",
+                "BASE_URL",
+                "\"http://10.0.2.2:8080/\""
+            )
+        }
         release {
             isMinifyEnabled = false
+            buildConfigField("String", "BASE_URL", asBuildConfigString(releaseBaseUrl))
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

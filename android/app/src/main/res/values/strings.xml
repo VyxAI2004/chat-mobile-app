@@ -4,6 +4,13 @@
     <string name="login_welcome">Welcome back</string>
     <string name="login_subtitle">Sign in to continue to your conversations.</string>
     <string name="register_prompt">Don’t have an account? Register</string>
+    <string name="phone_required">Enter your phone number.</string>
+    <string name="password_required">Enter your password.</string>
+    <string name="login_invalid_credentials">Invalid phone number or password.</string>
+    <string name="login_invalid_input">Enter a valid phone number and password.</string>
+    <string name="login_network_error">Could not reach the server. Check your connection.</string>
+    <string name="login_generic_error">Sign in failed. Please try again.</string>
+    <string name="login_success">Signed in as %1$s.</string>
     <string name="register">Register</string>
     <string name="phone_number">Phone Number</string>
     <string name="password">Password</string>

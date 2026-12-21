@@ -4,6 +4,13 @@
     <string name="login_welcome">Chào mừng bạn trở lại</string>
     <string name="login_subtitle">Đăng nhập để tiếp tục trò chuyện.</string>
     <string name="register_prompt">Chưa có tài khoản? Đăng ký</string>
+    <string name="phone_required">Vui lòng nhập số điện thoại.</string>
+    <string name="password_required">Vui lòng nhập mật khẩu.</string>
+    <string name="login_invalid_credentials">Số điện thoại hoặc mật khẩu không đúng.</string>
+    <string name="login_invalid_input">Vui lòng nhập số điện thoại và mật khẩu hợp lệ.</string>
+    <string name="login_network_error">Không kết nối được máy chủ. Hãy kiểm tra mạng.</string>
+    <string name="login_generic_error">Đăng nhập thất bại. Vui lòng thử lại.</string>
+    <string name="login_success">Đăng nhập thành công với tài khoản %1$s.</string>
     <string name="register">Đăng ký</string>
     <string name="phone_number">Số điện thoại</string>
     <string name="password">Mật khẩu</string>
