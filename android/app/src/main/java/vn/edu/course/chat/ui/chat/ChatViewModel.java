@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,7 +24,9 @@ import vn.edu.course.chat.BuildConfig;
 import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.data.remote.ChatWebSocketClient;
 import vn.edu.course.chat.data.remote.MediaUploadFile;
+import vn.edu.course.chat.data.remote.dto.MarkReadResponseDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.data.remote.dto.ReceiptUpdatedEventDto;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 import vn.edu.course.chat.data.repository.ConversationRepository;
 
@@ -35,6 +38,7 @@ public class ChatViewModel extends AndroidViewModel {
     private final MutableLiveData<MessageDto> sentMessage = new MutableLiveData<>();
     private final MutableLiveData<Throwable> error = new MutableLiveData<>();
     private final MutableLiveData<Throwable> sendError = new MutableLiveData<>();
+    private final MutableLiveData<Throwable> readError = new MutableLiveData<>();
     private final MutableLiveData<ChatWebSocketClient.State> realtimeState =
             new MutableLiveData<>(ChatWebSocketClient.State.PAUSED);
     private final MutableLiveData<Throwable> realtimeError = new MutableLiveData<>();
@@ -45,6 +49,9 @@ public class ChatViewModel extends AndroidViewModel {
     private String currentUserId;
     private String pendingClientId;
     private String pendingText;
+    private String lastReadRequestedMessageId;
+    private boolean groupConversation;
+    private final List<ReceiptUpdatedEventDto> pendingReceiptUpdates = new ArrayList<>();
     private boolean requestStarted;
     private ChatWebSocketClient webSocketClient;
 
@@ -73,6 +80,11 @@ public class ChatViewModel extends AndroidViewModel {
                         if (message.conversationId.equals(conversationId)) {
                             addMessage(message);
                         }
+                    }
+
+                    @Override
+                    public void onReceiptUpdated(ReceiptUpdatedEventDto receipt) {
+                        applyReceiptUpdate(receipt);
                     }
 
                     @Override
@@ -131,6 +143,14 @@ public class ChatViewModel extends AndroidViewModel {
         return sendError;
     }
 
+    public LiveData<Throwable> getReadError() {
+        return readError;
+    }
+
+    public void consumeReadError() {
+        readError.setValue(null);
+    }
+
     public LiveData<ChatWebSocketClient.State> getRealtimeState() {
         return realtimeState;
     }
@@ -139,9 +159,14 @@ public class ChatViewModel extends AndroidViewModel {
         return currentUserId;
     }
 
+    public void setGroupConversation(boolean groupConversation) {
+        this.groupConversation = groupConversation;
+    }
+
     public void loadMessages(String requestedConversationId) {
         conversationId = requestedConversationId;
         requestStarted = true;
+        lastReadRequestedMessageId = null;
         loading.setValue(true);
         error.setValue(null);
 
@@ -149,6 +174,7 @@ public class ChatViewModel extends AndroidViewModel {
             @Override
             public void onSuccess(UserDto user) {
                 currentUserId = user.id;
+                applyPendingReceiptUpdates();
                 loadConversationMessages();
             }
 
@@ -265,8 +291,10 @@ public class ChatViewModel extends AndroidViewModel {
                                 messages.getValue(),
                                 result
                         );
+                        applyPendingReceiptUpdates(chronological);
                         loading.postValue(false);
                         messages.postValue(chronological);
+                        markLatestMessageRead(chronological);
                     }
 
                     @Override
@@ -291,7 +319,13 @@ public class ChatViewModel extends AndroidViewModel {
                 new ConversationRepository.MessagesCallback() {
                     @Override
                     public void onSuccess(List<MessageDto> result) {
-                        messages.postValue(mergeMessages(messages.getValue(), result));
+                        List<MessageDto> chronological = mergeMessages(
+                                messages.getValue(),
+                                result
+                        );
+                        applyPendingReceiptUpdates(chronological);
+                        messages.postValue(chronological);
+                        markLatestMessageRead(chronological);
                     }
 
                     @Override
@@ -303,10 +337,119 @@ public class ChatViewModel extends AndroidViewModel {
     }
 
     private void addMessage(MessageDto message) {
-        messages.postValue(mergeMessages(
+        List<MessageDto> merged = mergeMessages(
                 messages.getValue(),
                 Collections.singletonList(message)
-        ));
+        );
+        applyPendingReceiptUpdates(merged);
+        messages.postValue(merged);
+        markLatestMessageRead(merged);
+    }
+
+    private void markLatestMessageRead(List<MessageDto> currentMessages) {
+        if (currentMessages == null || currentMessages.isEmpty()) {
+            return;
+        }
+        MessageDto latestMessage = currentMessages.get(currentMessages.size() - 1);
+        if (latestMessage.id == null
+                || latestMessage.id.equals(lastReadRequestedMessageId)) {
+            return;
+        }
+        lastReadRequestedMessageId = latestMessage.id;
+        conversationRepository.markConversationRead(
+                conversationId,
+                latestMessage.id,
+                new ConversationRepository.ReadReceiptCallback() {
+                    @Override
+                    public void onSuccess(MarkReadResponseDto receipt) {
+                        readError.postValue(null);
+                    }
+
+                    @Override
+                    public void onError(Throwable requestError) {
+                        readError.postValue(requestError);
+                    }
+                }
+        );
+    }
+
+    private void applyReceiptUpdate(ReceiptUpdatedEventDto receipt) {
+        if (groupConversation
+                || conversationId == null
+                || !conversationId.equals(receipt.conversationId)) {
+            return;
+        }
+        if (currentUserId == null || messages.getValue() == null) {
+            pendingReceiptUpdates.add(receipt);
+            return;
+        }
+        List<MessageDto> updated = new ArrayList<>(messages.getValue());
+        if (applyReceiptUpdate(receipt, updated)) {
+            messages.postValue(updated);
+        }
+    }
+
+    private void applyPendingReceiptUpdates() {
+        List<MessageDto> currentMessages = messages.getValue();
+        if (currentMessages == null || currentMessages.isEmpty()) {
+            return;
+        }
+        List<MessageDto> updated = new ArrayList<>(currentMessages);
+        if (applyPendingReceiptUpdates(updated)) {
+            messages.postValue(updated);
+        }
+    }
+
+    private boolean applyPendingReceiptUpdates(List<MessageDto> currentMessages) {
+        if (groupConversation) {
+            pendingReceiptUpdates.clear();
+            return false;
+        }
+        if (currentUserId == null) {
+            return false;
+        }
+        boolean handled = false;
+        Iterator<ReceiptUpdatedEventDto> receipts = pendingReceiptUpdates.iterator();
+        while (receipts.hasNext()) {
+            boolean receiptHandled = applyReceiptUpdate(receipts.next(), currentMessages);
+            receipts.remove();
+            if (receiptHandled) {
+                handled = true;
+            }
+        }
+        return handled;
+    }
+
+    private boolean applyReceiptUpdate(
+            ReceiptUpdatedEventDto receipt,
+            List<MessageDto> currentMessages
+    ) {
+        if (currentUserId.equals(receipt.userId)) {
+            return true;
+        }
+        MessageDto boundary = null;
+        for (MessageDto message : currentMessages) {
+            if (receipt.messageId.equals(message.id)) {
+                boundary = message;
+                break;
+            }
+        }
+        if (boundary == null) {
+            return false;
+        }
+
+        for (MessageDto message : currentMessages) {
+            if (!currentUserId.equals(message.senderId)) {
+                continue;
+            }
+            boolean atOrBeforeBoundary = message.serverTimeMs < boundary.serverTimeMs
+                    || message.serverTimeMs == boundary.serverTimeMs
+                    && message.id.compareTo(boundary.id) <= 0;
+            if (atOrBeforeBoundary && !message.readByPeer) {
+                message.readByPeer = true;
+            }
+        }
+        return true;
     }
 
     private static List<MessageDto> mergeMessages(

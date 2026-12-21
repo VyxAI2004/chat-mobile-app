@@ -18,6 +18,7 @@ public class MessageDtoTest {
                 + "\"sender_id\":\"sender-id\","
                 + "\"type\":\"TEXT\","
                 + "\"text\":\"Hello\","
+                + "\"read_by_peer\":true,"
                 + "\"server_time_ms\":1700000000000,"
                 + "\"created_at\":\"2026-12-22T00:00:00Z\""
                 + "}";
@@ -31,6 +32,7 @@ public class MessageDtoTest {
         assertEquals("sender-id", message.senderId);
         assertEquals("TEXT", message.type);
         assertEquals("Hello", message.text);
+        assertTrue(message.readByPeer);
         assertEquals(1_700_000_000_000L, message.serverTimeMs);
         assertTrue(requestJson.contains("\"client_id\":\"client-id\""));
         assertTrue(requestJson.contains("\"type\":\"TEXT\""));

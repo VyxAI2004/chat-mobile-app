@@ -112,7 +112,19 @@ class MessageService(
                 before_id=before_id,
                 limit=max(1, min(limit, 100)),
             )
-            return [MessageResponse.model_validate(m) for m in messages]
+            read_message_ids = (
+                self.uow.message_receipts.list_read_message_ids_for_other_users(
+                    [message.id for message in messages],
+                    current_user_id,
+                )
+            )
+            responses: list[MessageResponse] = []
+            for message in messages:
+                response = MessageResponse.model_validate(message)
+                if message.sender_id == current_user_id:
+                    response.read_by_peer = message.id in read_message_ids
+                responses.append(response)
+            return responses
 
     @service_boundary("Get message by media url")
     def get_by_media_url(self, media_url: str) -> MessageResponse | None:

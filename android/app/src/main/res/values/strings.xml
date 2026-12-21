@@ -36,6 +36,9 @@
     <string name="chat_empty_state">No messages yet. Send the first message.</string>
     <string name="chat_load_error">Could not load messages.</string>
     <string name="chat_request_error">Message request failed. Please try again.</string>
+    <string name="chat_read_receipt_error">Could not update the read status.</string>
+    <string name="message_sent">Sent</string>
+    <string name="message_read">Read</string>
     <string name="session_expired">Your session expired. Please sign in again.</string>
     <string name="sending">Sending…</string>
     <string name="chat_realtime_connecting">Connecting…</string>

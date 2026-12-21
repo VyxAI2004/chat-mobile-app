@@ -21,6 +21,8 @@ import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateGroupConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
 import vn.edu.course.chat.data.remote.dto.LoginRequestDto;
+import vn.edu.course.chat.data.remote.dto.MarkReadRequestDto;
+import vn.edu.course.chat.data.remote.dto.MarkReadResponseDto;
 import vn.edu.course.chat.data.remote.dto.MediaUploadResponseDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.data.remote.dto.UpdateUserProfileRequestDto;
@@ -53,6 +55,12 @@ public interface ApiService {
     Call<List<MessageDto>> getMessages(
             @Path("conversationId") String conversationId,
             @Query("limit") int limit
+    );
+
+    @POST("api/conversations/{conversationId}/read")
+    Call<MarkReadResponseDto> markConversationRead(
+            @Path("conversationId") String conversationId,
+            @Body MarkReadRequestDto request
     );
 
     @POST("api/conversations/{conversationId}/messages")

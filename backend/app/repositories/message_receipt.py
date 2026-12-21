@@ -24,6 +24,18 @@ class MessageReceiptRepository(
     ) -> MessageReceipt | None:
         return self.db.get(MessageReceipt, (message_id, user_id))
 
+    def list_read_message_ids_for_other_users(
+        self, message_ids: list[UUID], user_id: UUID
+    ) -> set[UUID]:
+        if not message_ids:
+            return set()
+        statement = select(MessageReceipt.message_id).where(
+            MessageReceipt.message_id.in_(message_ids),
+            MessageReceipt.user_id != user_id,
+            MessageReceipt.read_at.is_not(None),
+        )
+        return set(self.db.execute(statement).scalars().all())
+
     def mark_delivered(
         self, message_id: UUID, user_id: UUID, delivered_at: datetime
     ) -> MessageReceipt:

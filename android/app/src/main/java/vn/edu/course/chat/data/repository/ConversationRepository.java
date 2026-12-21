@@ -14,6 +14,8 @@ import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
 import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateGroupConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
+import vn.edu.course.chat.data.remote.dto.MarkReadRequestDto;
+import vn.edu.course.chat.data.remote.dto.MarkReadResponseDto;
 import vn.edu.course.chat.data.remote.dto.MediaUploadResponseDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.data.remote.dto.UpdateUserProfileRequestDto;
@@ -229,6 +231,48 @@ public final class ConversationRepository {
         );
     }
 
+    public void markConversationRead(
+            String conversationId,
+            String lastReadMessageId,
+            ReadReceiptCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        MarkReadRequestDto request = new MarkReadRequestDto(lastReadMessageId);
+        apiService.markConversationRead(conversationId, request)
+                .enqueue(new Callback<MarkReadResponseDto>() {
+                    @Override
+                    public void onResponse(
+                            Call<MarkReadResponseDto> call,
+                            Response<MarkReadResponseDto> response
+                    ) {
+                        if (!response.isSuccessful()) {
+                            callback.onError(new HttpException(response));
+                            return;
+                        }
+
+                        MarkReadResponseDto receipt = response.body();
+                        if (receipt == null
+                                || !lastReadMessageId.equals(receipt.messageId)) {
+                            callback.onError(
+                                    new IllegalStateException(
+                                            "Read receipt response is incomplete."
+                                    )
+                            );
+                            return;
+                        }
+                        callback.onSuccess(receipt);
+                    }
+
+                    @Override
+                    public void onFailure(
+                            Call<MarkReadResponseDto> call,
+                            Throwable error
+                    ) {
+                        callback.onError(error);
+                    }
+                });
+    }
+
     public void createGroupConversation(
             String title,
             List<String> memberIds,
@@ -430,6 +474,12 @@ public final class ConversationRepository {
 
     public interface MessagesCallback {
         void onSuccess(List<MessageDto> messages);
+
+        void onError(Throwable error);
+    }
+
+    public interface ReadReceiptCallback {
+        void onSuccess(MarkReadResponseDto receipt);
 
         void onError(Throwable error);
     }

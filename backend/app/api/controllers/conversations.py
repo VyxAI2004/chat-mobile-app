@@ -115,6 +115,7 @@ def mark_read(
             "type": "receipt.updated",
             "conversation_id": str(conversation_id),
             "user_id": str(current_user.id),
+            "message_id": str(response.message_id),
             "read_at": int(response.read_at.timestamp() * 1000)
             if response.read_at
             else None,

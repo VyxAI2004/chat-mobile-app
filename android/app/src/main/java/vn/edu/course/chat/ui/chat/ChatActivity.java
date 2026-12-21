@@ -110,11 +110,12 @@ public class ChatActivity extends AppCompatActivity {
                 this,
                 ((ChatApp) getApplication()).getApiService()
         );
-        messageAdapter = new MessageAdapter(this, mediaContentLoader);
+        messageAdapter = new MessageAdapter(this, mediaContentLoader, isGroup);
         messagesList.setLayoutManager(new LinearLayoutManager(this));
         messagesList.setAdapter(messageAdapter);
 
         chatViewModel = new ViewModelProvider(this).get(ChatViewModel.class);
+        chatViewModel.setGroupConversation(isGroup);
         chatViewModel.getLoading().observe(this, loading -> {
             renderState();
             updateSendButtonState();
@@ -160,6 +161,16 @@ public class ChatActivity extends AppCompatActivity {
         chatViewModel.getSendError().observe(this, error -> {
             if (error != null) {
                 showRequestError(error);
+            }
+        });
+        chatViewModel.getReadError().observe(this, error -> {
+            if (error != null) {
+                Toast.makeText(
+                        this,
+                        R.string.chat_read_receipt_error,
+                        Toast.LENGTH_LONG
+                ).show();
+                chatViewModel.consumeReadError();
             }
         });
 

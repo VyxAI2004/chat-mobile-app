@@ -36,6 +36,9 @@
     <string name="chat_empty_state">Chưa có tin nhắn. Hãy gửi tin nhắn đầu tiên.</string>
     <string name="chat_load_error">Không thể tải tin nhắn.</string>
     <string name="chat_request_error">Gửi tin nhắn thất bại. Vui lòng thử lại.</string>
+    <string name="chat_read_receipt_error">Không thể cập nhật trạng thái đã đọc.</string>
+    <string name="message_sent">Đã gửi</string>
+    <string name="message_read">Đã đọc</string>
     <string name="session_expired">Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.</string>
     <string name="sending">Đang gửi…</string>
     <string name="chat_realtime_connecting">Đang kết nối…</string>

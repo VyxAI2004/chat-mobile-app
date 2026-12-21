@@ -6,6 +6,7 @@ import android.util.Log;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
+import com.google.gson.annotations.SerializedName;
 
 import java.io.IOException;
 import java.security.GeneralSecurityException;
@@ -23,6 +24,7 @@ import okhttp3.Response;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.data.remote.dto.ReceiptUpdatedEventDto;
 import vn.edu.course.chat.session.TokenStore;
 
 public final class ChatWebSocketClient {
@@ -43,6 +45,8 @@ public final class ChatWebSocketClient {
         void onStateChanged(State state);
 
         void onMessage(MessageDto message);
+
+        void onReceiptUpdated(ReceiptUpdatedEventDto receipt);
 
         void onReconnected();
 
@@ -160,6 +164,31 @@ public final class ChatWebSocketClient {
                 throw new IllegalArgumentException("WebSocket message event is incomplete.");
             }
             return event.message;
+        } catch (JsonParseException error) {
+            throw new IllegalArgumentException("WebSocket event is not valid JSON.", error);
+        }
+    }
+
+    static ReceiptUpdatedEventDto parseReceiptEvent(String eventJson) {
+        try {
+            ReceiptEvent event = GSON.fromJson(eventJson, ReceiptEvent.class);
+            if (event == null || !"receipt.updated".equals(event.type)) {
+                return null;
+            }
+            if (event.conversationId == null
+                    || event.userId == null
+                    || event.messageId == null
+                    || event.readAt == null) {
+                throw new IllegalArgumentException(
+                        "WebSocket receipt event is incomplete."
+                );
+            }
+            ReceiptUpdatedEventDto receipt = new ReceiptUpdatedEventDto();
+            receipt.conversationId = event.conversationId;
+            receipt.userId = event.userId;
+            receipt.messageId = event.messageId;
+            receipt.readAt = event.readAt;
+            return receipt;
         } catch (JsonParseException error) {
             throw new IllegalArgumentException("WebSocket event is not valid JSON.", error);
         }
@@ -297,6 +326,17 @@ public final class ChatWebSocketClient {
         });
     }
 
+    private void notifyReceipt(
+            ReceiptUpdatedEventDto receipt,
+            long connectionGeneration
+    ) {
+        mainHandler.post(() -> {
+            if (isActive(connectionGeneration)) {
+                listener.onReceiptUpdated(receipt);
+            }
+        });
+    }
+
     private final class SocketListener extends WebSocketListener {
         private final long connectionGeneration;
 
@@ -338,8 +378,12 @@ public final class ChatWebSocketClient {
                 if (message != null) {
                     notifyMessage(message, connectionGeneration);
                 }
+                ReceiptUpdatedEventDto receipt = parseReceiptEvent(text);
+                if (receipt != null) {
+                    notifyReceipt(receipt, connectionGeneration);
+                }
             } catch (IllegalArgumentException error) {
-                Log.e(TAG, "Unable to parse WebSocket message event.", error);
+                Log.e(TAG, "Unable to parse WebSocket event.", error);
                 mainHandler.post(() -> {
                     if (isActive(connectionGeneration)) {
                         listener.onError(error);
@@ -388,5 +432,17 @@ public final class ChatWebSocketClient {
     private static final class MessageCreatedEvent {
         String type;
         MessageDto message;
+    }
+
+    private static final class ReceiptEvent {
+        String type;
+        @SerializedName("conversation_id")
+        String conversationId;
+        @SerializedName("user_id")
+        String userId;
+        @SerializedName("message_id")
+        String messageId;
+        @SerializedName("read_at")
+        Long readAt;
     }
 }

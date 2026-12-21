@@ -44,4 +44,7 @@ public class MessageDto {
 
     @SerializedName("created_at")
     public String createdAt;
+
+    @SerializedName("read_by_peer")
+    public boolean readByPeer;
 }

@@ -7,6 +7,7 @@ import org.junit.Test;
 
 import okhttp3.Request;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.data.remote.dto.ReceiptUpdatedEventDto;
 
 public class ChatWebSocketClientTest {
     @Test
@@ -28,7 +29,7 @@ public class ChatWebSocketClientTest {
     }
 
     @Test
-    public void parsesOnlyNewMessageEvents() {
+    public void parsesMessageAndReceiptEvents() {
         String messageEvent = "{"
                 + "\"type\":\"message.created\","
                 + "\"message\":{"
@@ -40,6 +41,13 @@ public class ChatWebSocketClientTest {
                 + "\"server_time_ms\":1700000000000"
                 + "}}";
         String receiptEvent = "{\"type\":\"receipt.updated\"}";
+        String completeReceiptEvent = "{"
+                + "\"type\":\"receipt.updated\","
+                + "\"conversation_id\":\"conversation-id\","
+                + "\"user_id\":\"reader-id\","
+                + "\"message_id\":\"message-id\","
+                + "\"read_at\":1700000000000"
+                + "}";
 
         MessageDto message = ChatWebSocketClient.parseMessageEvent(messageEvent);
 
@@ -47,5 +55,13 @@ public class ChatWebSocketClientTest {
         assertEquals("conversation-id", message.conversationId);
         assertEquals("Hello", message.text);
         assertNull(ChatWebSocketClient.parseMessageEvent(receiptEvent));
+
+        ReceiptUpdatedEventDto receipt =
+                ChatWebSocketClient.parseReceiptEvent(completeReceiptEvent);
+        assertEquals("conversation-id", receipt.conversationId);
+        assertEquals("reader-id", receipt.userId);
+        assertEquals("message-id", receipt.messageId);
+        assertEquals(Long.valueOf(1_700_000_000_000L), receipt.readAt);
+        assertNull(ChatWebSocketClient.parseReceiptEvent(messageEvent));
     }
 }

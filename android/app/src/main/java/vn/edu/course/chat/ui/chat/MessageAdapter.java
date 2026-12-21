@@ -26,11 +26,17 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
     private final List<MessageDto> messages = new ArrayList<>();
     private final Activity activity;
     private final MediaContentLoader mediaContentLoader;
+    private final boolean groupConversation;
     private String currentUserId;
 
-    public MessageAdapter(Activity activity, MediaContentLoader mediaContentLoader) {
+    public MessageAdapter(
+            Activity activity,
+            MediaContentLoader mediaContentLoader,
+            boolean groupConversation
+    ) {
         this.activity = activity;
         this.mediaContentLoader = mediaContentLoader;
+        this.groupConversation = groupConversation;
     }
 
     @NonNull
@@ -41,7 +47,12 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
     ) {
         View itemView = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_message, parent, false);
-        return new MessageViewHolder(itemView, activity, mediaContentLoader);
+        return new MessageViewHolder(
+                itemView,
+                activity,
+                mediaContentLoader,
+                groupConversation
+        );
     }
 
     @Override
@@ -64,21 +75,26 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
     static final class MessageViewHolder extends RecyclerView.ViewHolder {
         private final LinearLayout row;
         private final TextView messageText;
+        private final TextView receiptStatus;
         private final ImageView messageImage;
         private final Activity activity;
         private final MediaContentLoader mediaContentLoader;
+        private final boolean groupConversation;
 
         MessageViewHolder(
                 @NonNull View itemView,
                 Activity activity,
-                MediaContentLoader mediaContentLoader
+                MediaContentLoader mediaContentLoader,
+                boolean groupConversation
         ) {
             super(itemView);
             row = itemView.findViewById(R.id.message_row);
             messageText = itemView.findViewById(R.id.message_text);
             messageImage = itemView.findViewById(R.id.message_image);
+            receiptStatus = itemView.findViewById(R.id.message_receipt_status);
             this.activity = activity;
             this.mediaContentLoader = mediaContentLoader;
+            this.groupConversation = groupConversation;
         }
 
         void bind(MessageDto message, String currentUserId) {
@@ -90,6 +106,13 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
                     itemView.getContext(),
                     isOwnMessage ? R.color.message_outgoing : R.color.message_incoming
             );
+            boolean showReceipt = !groupConversation && isOwnMessage;
+            receiptStatus.setVisibility(showReceipt ? View.VISIBLE : View.GONE);
+            if (showReceipt) {
+                receiptStatus.setText(message.readByPeer
+                        ? R.string.message_read
+                        : R.string.message_sent);
+            }
             GradientDrawable bubble = new GradientDrawable();
             bubble.setColor(backgroundColor);
             bubble.setCornerRadius(

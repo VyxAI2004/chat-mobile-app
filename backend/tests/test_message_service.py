@@ -31,9 +31,10 @@ def _message(client_id, conversation_id, sender_id):
 
 
 class _FakeMessages:
-    def __init__(self, existing=None, insert_error=None):
+    def __init__(self, existing=None, insert_error=None, history=None):
         self.existing = existing
         self.insert_error = insert_error
+        self.history = history or []
         self.lookup_count = 0
         self.create_count = 0
 
@@ -49,17 +50,22 @@ class _FakeMessages:
 
     def list_before(self, conversation_id, *, before_ms, before_id, limit):
         self.list_arguments = (conversation_id, before_ms, before_id, limit)
-        return []
+        return self.history
 
 
 class _FakeUnitOfWork:
-    def __init__(self, messages):
+    def __init__(self, messages, read_message_ids=None):
         self.messages = messages
         self.conversations = SimpleNamespace(
             get_for_user=lambda conversation_id, user_id: object()
         )
         self.conversation_members = SimpleNamespace(list_by_conversation=lambda _: [])
-        self.message_receipts = SimpleNamespace(create=lambda values: None)
+        self.message_receipts = SimpleNamespace(
+            create=lambda values: None,
+            list_read_message_ids_for_other_users=lambda message_ids, user_id: (
+                read_message_ids or set()
+            ),
+        )
         self.db = SimpleNamespace(begin_nested=lambda: nullcontext())
 
     def __enter__(self):
@@ -161,3 +167,19 @@ def test_history_service_forwards_composite_cursor() -> None:
         before_id,
         17,
     )
+
+
+def test_history_includes_peer_read_status_for_own_messages() -> None:
+    conversation_id = uuid4()
+    current_user_id = uuid4()
+    own_message = _message(uuid4(), conversation_id, current_user_id)
+    peer_message = _message(uuid4(), conversation_id, uuid4())
+    messages = _FakeMessages(history=[own_message, peer_message])
+    service = MessageService(
+        _FakeUnitOfWork(messages, read_message_ids={own_message.id})
+    )
+
+    result = service.list_messages(current_user_id, conversation_id)
+
+    assert result[0].read_by_peer is True
+    assert result[1].read_by_peer is False
