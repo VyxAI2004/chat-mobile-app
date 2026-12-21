@@ -92,6 +92,23 @@ def test_auth_routes_return_expected_status_codes(app, client) -> None:
     assert invalid_login.status_code == 401
 
 
+def test_openapi_uses_http_bearer_authorization(client) -> None:
+    openapi = client.get("/openapi.json").json()
+
+    bearer_scheme = openapi["components"]["securitySchemes"]["HTTPBearer"]
+    conversation_security = openapi["paths"]["/api/conversations"]["get"]["security"]
+
+    assert bearer_scheme == {"type": "http", "scheme": "bearer"}
+    assert {"HTTPBearer": []} in conversation_security
+
+
+def test_missing_bearer_token_remains_unauthorized(client) -> None:
+    response = client.get("/api/conversations")
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
 def test_user_search_forwards_phone_and_name_query(app, client) -> None:
     current_user_id = uuid4()
 
