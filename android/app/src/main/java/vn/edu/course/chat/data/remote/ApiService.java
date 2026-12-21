@@ -2,13 +2,18 @@ package vn.edu.course.chat.data.remote;
 
 import java.util.List;
 
+import okhttp3.MultipartBody;
+import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
+import retrofit2.http.Multipart;
 import retrofit2.http.PATCH;
 import retrofit2.http.POST;
+import retrofit2.http.Part;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
+import retrofit2.http.Streaming;
 import vn.edu.course.chat.data.remote.dto.AuthResponseDto;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
@@ -16,6 +21,7 @@ import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateGroupConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
 import vn.edu.course.chat.data.remote.dto.LoginRequestDto;
+import vn.edu.course.chat.data.remote.dto.MediaUploadResponseDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.data.remote.dto.UpdateUserProfileRequestDto;
 import vn.edu.course.chat.data.remote.dto.UserDto;
@@ -53,6 +59,16 @@ public interface ApiService {
     Call<MessageDto> sendMessage(
             @Path("conversationId") String conversationId,
             @Body CreateMessageRequestDto request
+    );
+
+    @Multipart
+    @POST("api/media/upload")
+    Call<MediaUploadResponseDto> uploadMedia(@Part MultipartBody.Part file);
+
+    @Streaming
+    @GET("api/{mediaPath}")
+    Call<ResponseBody> getMedia(
+            @Path(value = "mediaPath", encoded = true) String mediaPath
     );
 
     @GET("api/users/me")

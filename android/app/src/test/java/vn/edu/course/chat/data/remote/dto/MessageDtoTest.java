@@ -1,6 +1,7 @@
 package vn.edu.course.chat.data.remote.dto;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.google.gson.Gson;
@@ -34,5 +35,45 @@ public class MessageDtoTest {
         assertTrue(requestJson.contains("\"client_id\":\"client-id\""));
         assertTrue(requestJson.contains("\"type\":\"TEXT\""));
         assertTrue(requestJson.contains("\"text\":\"Hello\""));
+    }
+
+    @Test
+    public void serializesImageMessageWithMediaMetadata() {
+        CreateMessageRequestDto request = new CreateMessageRequestDto(
+                "client-id",
+                "IMAGE",
+                null,
+                "media/12345678-1234-1234-1234-123456789abc.jpg",
+                "photo.jpg",
+                "image/jpeg"
+        );
+
+        String requestJson = new Gson().toJson(request);
+
+        assertTrue(requestJson.contains("\"type\":\"IMAGE\""));
+        assertTrue(requestJson.contains(
+                "\"media_url\":\"media/12345678-1234-1234-1234-123456789abc.jpg\""
+        ));
+        assertTrue(requestJson.contains("\"file_name\":\"photo.jpg\""));
+        assertTrue(requestJson.contains("\"mime_type\":\"image/jpeg\""));
+        assertFalse(requestJson.contains("\"text\""));
+    }
+
+    @Test
+    public void serializesFileMessageWithMediaMetadata() {
+        CreateMessageRequestDto request = new CreateMessageRequestDto(
+                "client-id",
+                "FILE",
+                null,
+                "media/12345678-1234-1234-1234-123456789abc.pdf",
+                "document.pdf",
+                "application/pdf"
+        );
+
+        String requestJson = new Gson().toJson(request);
+
+        assertTrue(requestJson.contains("\"type\":\"FILE\""));
+        assertTrue(requestJson.contains("\"file_name\":\"document.pdf\""));
+        assertTrue(requestJson.contains("\"mime_type\":\"application/pdf\""));
     }
 }

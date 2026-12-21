@@ -24,6 +24,14 @@
     <string name="message_file_preview">File</string>
     <string name="message_location_preview">Location</string>
     <string name="message_unknown_preview">New message</string>
+    <string name="add_attachment">Add attachment</string>
+    <string name="attachment_symbol">+</string>
+    <string name="send_photo">Send photo</string>
+    <string name="send_file">Send file</string>
+    <string name="media_unsupported_type">This file type is not supported.</string>
+    <string name="media_file_too_large">The selected file exceeds the 100 MB limit.</string>
+    <string name="media_access_error">Could not access the selected file.</string>
+    <string name="media_open_error">Could not open this attachment.</string>
     <string name="back">Back</string>
     <string name="chat_empty_state">No messages yet. Send the first message.</string>
     <string name="chat_load_error">Could not load messages.</string>

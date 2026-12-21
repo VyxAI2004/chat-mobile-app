@@ -24,6 +24,14 @@
     <string name="message_file_preview">Tệp</string>
     <string name="message_location_preview">Vị trí</string>
     <string name="message_unknown_preview">Tin nhắn mới</string>
+    <string name="add_attachment">Thêm tệp đính kèm</string>
+    <string name="attachment_symbol">+</string>
+    <string name="send_photo">Gửi ảnh</string>
+    <string name="send_file">Gửi tệp</string>
+    <string name="media_unsupported_type">Định dạng tệp này không được hỗ trợ.</string>
+    <string name="media_file_too_large">Tệp đã chọn vượt quá giới hạn 100 MB.</string>
+    <string name="media_access_error">Không thể truy cập tệp đã chọn.</string>
+    <string name="media_open_error">Không thể mở tệp đính kèm này.</string>
     <string name="back">Quay lại</string>
     <string name="chat_empty_state">Chưa có tin nhắn. Hãy gửi tin nhắn đầu tiên.</string>
     <string name="chat_load_error">Không thể tải tin nhắn.</string>

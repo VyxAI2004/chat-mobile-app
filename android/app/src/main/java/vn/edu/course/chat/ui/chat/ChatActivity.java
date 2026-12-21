@@ -9,6 +9,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
@@ -19,11 +21,16 @@ import java.io.IOException;
 import java.util.Collections;
 
 import retrofit2.HttpException;
+import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.ChatWebSocketClient;
+import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.ui.SystemBarInsets;
 
 public class ChatActivity extends AppCompatActivity {
+    private static final String MESSAGE_TYPE_IMAGE = "IMAGE";
+    private static final String MESSAGE_TYPE_FILE = "FILE";
+
     public static final String EXTRA_CONVERSATION_ID = "conversation_id";
     public static final String EXTRA_CONVERSATION_TITLE = "conversation_title";
     public static final String EXTRA_CONVERSATION_TYPE = "conversation_type";
@@ -37,6 +44,10 @@ public class ChatActivity extends AppCompatActivity {
     private View errorPanel;
     private EditText messageInput;
     private Button sendButton;
+    private Button attachmentButton;
+    private MediaContentLoader mediaContentLoader;
+    private ActivityResultLauncher<String> imagePicker;
+    private ActivityResultLauncher<String> filePicker;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -76,8 +87,30 @@ public class ChatActivity extends AppCompatActivity {
         errorPanel = findViewById(R.id.chat_error_panel);
         messageInput = findViewById(R.id.message_input);
         sendButton = findViewById(R.id.send_message_button);
+        attachmentButton = findViewById(R.id.attach_message_button);
 
-        messageAdapter = new MessageAdapter();
+        imagePicker = registerForActivityResult(
+                new ActivityResultContracts.GetContent(),
+                uri -> {
+                    if (uri != null) {
+                        chatViewModel.sendMediaMessage(uri, MESSAGE_TYPE_IMAGE);
+                    }
+                }
+        );
+        filePicker = registerForActivityResult(
+                new ActivityResultContracts.GetContent(),
+                uri -> {
+                    if (uri != null) {
+                        chatViewModel.sendMediaMessage(uri, MESSAGE_TYPE_FILE);
+                    }
+                }
+        );
+
+        mediaContentLoader = new MediaContentLoader(
+                this,
+                ((ChatApp) getApplication()).getApiService()
+        );
+        messageAdapter = new MessageAdapter(this, mediaContentLoader);
         messagesList.setLayoutManager(new LinearLayoutManager(this));
         messagesList.setAdapter(messageAdapter);
 
@@ -133,6 +166,7 @@ public class ChatActivity extends AppCompatActivity {
         Button retryButton = findViewById(R.id.chat_retry_button);
         retryButton.setOnClickListener(view -> chatViewModel.loadMessages(conversationId));
         sendButton.setOnClickListener(view -> sendCurrentMessage());
+        attachmentButton.setOnClickListener(this::showAttachmentOptions);
         messageInput.setOnEditorActionListener((textView, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEND) {
                 sendCurrentMessage();
@@ -160,6 +194,27 @@ public class ChatActivity extends AppCompatActivity {
         super.onStop();
     }
 
+    @Override
+    protected void onDestroy() {
+        if (mediaContentLoader != null) {
+            mediaContentLoader.close();
+        }
+        super.onDestroy();
+    }
+
+    private void showAttachmentOptions(View anchor) {
+        android.widget.PopupMenu popupMenu = new android.widget.PopupMenu(this, anchor);
+        popupMenu.getMenu().add(R.string.send_photo).setOnMenuItemClickListener(item -> {
+            imagePicker.launch("image/*");
+            return true;
+        });
+        popupMenu.getMenu().add(R.string.send_file).setOnMenuItemClickListener(item -> {
+            filePicker.launch("*/*");
+            return true;
+        });
+        popupMenu.show();
+    }
+
     private void sendCurrentMessage() {
         if (Boolean.TRUE.equals(chatViewModel.getSending().getValue())
                 || Boolean.TRUE.equals(chatViewModel.getLoading().getValue())) {
@@ -179,6 +234,7 @@ public class ChatActivity extends AppCompatActivity {
         boolean loading = Boolean.TRUE.equals(chatViewModel.getLoading().getValue());
         boolean sending = Boolean.TRUE.equals(chatViewModel.getSending().getValue());
         sendButton.setEnabled(!loading && !sending);
+        attachmentButton.setEnabled(!loading && !sending);
     }
 
     private void renderState() {
@@ -206,6 +262,16 @@ public class ChatActivity extends AppCompatActivity {
         } else if (error instanceof HttpException
                 && ((HttpException) error).code() == 401) {
             Toast.makeText(this, R.string.session_expired, Toast.LENGTH_LONG).show();
+        } else if (error instanceof HttpException
+                && ((HttpException) error).code() == 413) {
+            Toast.makeText(this, R.string.media_file_too_large, Toast.LENGTH_LONG).show();
+        } else if (error instanceof HttpException
+                && ((HttpException) error).code() == 415) {
+            Toast.makeText(this, R.string.media_unsupported_type, Toast.LENGTH_LONG).show();
+        } else if (error instanceof IllegalArgumentException) {
+            Toast.makeText(this, R.string.media_unsupported_type, Toast.LENGTH_LONG).show();
+        } else if (error instanceof SecurityException) {
+            Toast.makeText(this, R.string.media_access_error, Toast.LENGTH_LONG).show();
         } else {
             Toast.makeText(this, R.string.chat_request_error, Toast.LENGTH_LONG).show();
         }

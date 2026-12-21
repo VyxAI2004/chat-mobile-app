@@ -115,6 +115,14 @@
         android:orientation="horizontal"
         android:padding="8dp">
 
+        <Button
+            android:id="@+id/attach_message_button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/add_attachment"
+            android:minWidth="48dp"
+            android:text="@string/attachment_symbol" />
+
         <EditText
             android:id="@+id/message_input"
             android:layout_width="0dp"
@@ -125,6 +133,7 @@
             android:inputType="textCapSentences|textMultiLine"
             android:maxLength="10000"
             android:maxLines="4"
+            android:layout_marginStart="8dp"
             android:paddingStart="14dp"
             android:paddingTop="10dp"
             android:paddingEnd="14dp"

@@ -1,13 +1,16 @@
 package vn.edu.course.chat.ui.chat;
 
+import android.app.Activity;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -21,7 +24,14 @@ import vn.edu.course.chat.data.remote.dto.MessageDto;
 
 public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MessageViewHolder> {
     private final List<MessageDto> messages = new ArrayList<>();
+    private final Activity activity;
+    private final MediaContentLoader mediaContentLoader;
     private String currentUserId;
+
+    public MessageAdapter(Activity activity, MediaContentLoader mediaContentLoader) {
+        this.activity = activity;
+        this.mediaContentLoader = mediaContentLoader;
+    }
 
     @NonNull
     @Override
@@ -31,7 +41,7 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
     ) {
         View itemView = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_message, parent, false);
-        return new MessageViewHolder(itemView);
+        return new MessageViewHolder(itemView, activity, mediaContentLoader);
     }
 
     @Override
@@ -54,11 +64,21 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
     static final class MessageViewHolder extends RecyclerView.ViewHolder {
         private final LinearLayout row;
         private final TextView messageText;
+        private final ImageView messageImage;
+        private final Activity activity;
+        private final MediaContentLoader mediaContentLoader;
 
-        MessageViewHolder(@NonNull View itemView) {
+        MessageViewHolder(
+                @NonNull View itemView,
+                Activity activity,
+                MediaContentLoader mediaContentLoader
+        ) {
             super(itemView);
             row = itemView.findViewById(R.id.message_row);
             messageText = itemView.findViewById(R.id.message_text);
+            messageImage = itemView.findViewById(R.id.message_image);
+            this.activity = activity;
+            this.mediaContentLoader = mediaContentLoader;
         }
 
         void bind(MessageDto message, String currentUserId) {
@@ -75,9 +95,34 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
             bubble.setCornerRadius(
                     itemView.getResources().getDimension(R.dimen.message_bubble_corner_radius)
             );
-            messageText.setBackground(bubble);
-            messageText.setText(getMessageText(message));
-            messageText.setTextColor(Color.BLACK);
+            messageText.setOnClickListener(null);
+            messageImage.setOnClickListener(null);
+            if ("IMAGE".equals(message.type) && message.mediaUrl != null) {
+                messageText.setVisibility(View.GONE);
+                messageImage.setVisibility(View.VISIBLE);
+                messageImage.setBackground(bubble);
+                mediaContentLoader.loadImage(message.mediaUrl, messageImage);
+                messageImage.setOnClickListener(view -> openMedia(message));
+            } else {
+                messageImage.setVisibility(View.GONE);
+                messageText.setVisibility(View.VISIBLE);
+                messageText.setBackground(bubble);
+                messageText.setText(getMessageText(message));
+                messageText.setTextColor(Color.BLACK);
+                if ("FILE".equals(message.type) && message.mediaUrl != null) {
+                    messageText.setOnClickListener(view -> openMedia(message));
+                }
+            }
+        }
+
+        private void openMedia(MessageDto message) {
+            mediaContentLoader.openFile(activity, message.mediaUrl, message.mimeType, error ->
+                    Toast.makeText(
+                            activity,
+                            R.string.media_open_error,
+                            Toast.LENGTH_LONG
+                    ).show()
+            );
         }
 
         private String getMessageText(MessageDto message) {

@@ -1,12 +1,14 @@
 package vn.edu.course.chat.ui.chat;
 
 import android.app.Application;
+import android.net.Uri;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -14,10 +16,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import vn.edu.course.chat.BuildConfig;
 import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.data.remote.ChatWebSocketClient;
+import vn.edu.course.chat.data.remote.MediaUploadFile;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 import vn.edu.course.chat.data.repository.ConversationRepository;
@@ -34,6 +39,8 @@ public class ChatViewModel extends AndroidViewModel {
             new MutableLiveData<>(ChatWebSocketClient.State.PAUSED);
     private final MutableLiveData<Throwable> realtimeError = new MutableLiveData<>();
     private final ChatApp chatApp;
+    private final ExecutorService mediaPreparationExecutor =
+            Executors.newSingleThreadExecutor();
     private String conversationId;
     private String currentUserId;
     private String pendingClientId;
@@ -198,6 +205,56 @@ public class ChatViewModel extends AndroidViewModel {
         );
     }
 
+    public void sendMediaMessage(Uri uri, String messageType) {
+        if (sending.getValue() != null && sending.getValue()) {
+            return;
+        }
+        if (uri == null
+                || (!"IMAGE".equals(messageType) && !"FILE".equals(messageType))) {
+            sendError.setValue(new IllegalArgumentException("Invalid media selection."));
+            return;
+        }
+
+        sending.setValue(true);
+        sendError.setValue(null);
+        mediaPreparationExecutor.execute(() -> {
+            MediaUploadFile mediaFile;
+            try {
+                mediaFile = MediaUploadFile.from(
+                        getApplication().getContentResolver(),
+                        uri
+                );
+            } catch (IOException | IllegalArgumentException | SecurityException error) {
+                sending.postValue(false);
+                sendError.postValue(error);
+                return;
+            }
+
+            conversationRepository.sendMediaMessage(
+                    conversationId,
+                    UUID.randomUUID().toString(),
+                    messageType,
+                    mediaFile,
+                    new ConversationRepository.MessageCallback() {
+                        @Override
+                        public void onSuccess(MessageDto message) {
+                            sending.postValue(false);
+                            if (currentUserId == null) {
+                                currentUserId = message.senderId;
+                            }
+                            addMessage(message);
+                        }
+
+                        @Override
+                        public void onError(Throwable requestError) {
+                            sending.postValue(false);
+                            sendError.postValue(requestError);
+                        }
+                    }
+            );
+        });
+    }
+
     private void loadConversationMessages() {
         conversationRepository.getMessages(
                 conversationId,
@@ -279,6 +336,7 @@ public class ChatViewModel extends AndroidViewModel {
 
     @Override
     protected void onCleared() {
+        mediaPreparationExecutor.shutdownNow();
         if (webSocketClient != null) {
             webSocketClient.dispose();
             webSocketClient = null;

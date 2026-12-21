@@ -8,11 +8,13 @@ import retrofit2.Callback;
 import retrofit2.HttpException;
 import retrofit2.Response;
 import vn.edu.course.chat.data.remote.ApiService;
+import vn.edu.course.chat.data.remote.MediaUploadFile;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
 import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateGroupConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
+import vn.edu.course.chat.data.remote.dto.MediaUploadResponseDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.data.remote.dto.UpdateUserProfileRequestDto;
 import vn.edu.course.chat.data.remote.dto.UserDto;
@@ -279,6 +281,101 @@ public final class ConversationRepository {
     ) {
         Objects.requireNonNull(callback, "callback");
         CreateMessageRequestDto request = new CreateMessageRequestDto(clientId, text);
+        apiService.sendMessage(conversationId, request).enqueue(new Callback<MessageDto>() {
+            @Override
+            public void onResponse(
+                    Call<MessageDto> call,
+                    Response<MessageDto> response
+            ) {
+                if (!response.isSuccessful()) {
+                    callback.onError(new HttpException(response));
+                    return;
+                }
+
+                MessageDto message = response.body();
+                if (message == null || message.id == null || message.senderId == null) {
+                    callback.onError(
+                            new IllegalStateException("Sent message response is incomplete.")
+                    );
+                    return;
+                }
+                callback.onSuccess(message);
+            }
+
+            @Override
+            public void onFailure(Call<MessageDto> call, Throwable error) {
+                callback.onError(error);
+            }
+        });
+    }
+
+    public void sendMediaMessage(
+            String conversationId,
+            String clientId,
+            String messageType,
+            MediaUploadFile mediaFile,
+            MessageCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        apiService.uploadMedia(mediaFile.part).enqueue(
+                new Callback<MediaUploadResponseDto>() {
+                    @Override
+                    public void onResponse(
+                            Call<MediaUploadResponseDto> call,
+                            Response<MediaUploadResponseDto> response
+                    ) {
+                        if (!response.isSuccessful()) {
+                            callback.onError(new HttpException(response));
+                            return;
+                        }
+
+                        MediaUploadResponseDto uploadedMedia = response.body();
+                        if (uploadedMedia == null
+                                || uploadedMedia.url == null
+                                || uploadedMedia.fileName == null
+                                || uploadedMedia.mimeType == null) {
+                            callback.onError(
+                                    new IllegalStateException(
+                                            "Media upload response is incomplete."
+                                    )
+                            );
+                            return;
+                        }
+                        sendUploadedMediaMessage(
+                                conversationId,
+                                clientId,
+                                messageType,
+                                uploadedMedia,
+                                callback
+                        );
+                    }
+
+                    @Override
+                    public void onFailure(
+                            Call<MediaUploadResponseDto> call,
+                            Throwable error
+                    ) {
+                        callback.onError(error);
+                    }
+                }
+        );
+    }
+
+    private void sendUploadedMediaMessage(
+            String conversationId,
+            String clientId,
+            String messageType,
+            MediaUploadResponseDto uploadedMedia,
+            MessageCallback callback
+    ) {
+        CreateMessageRequestDto request = new CreateMessageRequestDto(
+                clientId,
+                messageType,
+                null,
+                uploadedMedia.url,
+                uploadedMedia.fileName,
+                uploadedMedia.mimeType
+        );
         apiService.sendMessage(conversationId, request).enqueue(new Callback<MessageDto>() {
             @Override
             public void onResponse(
