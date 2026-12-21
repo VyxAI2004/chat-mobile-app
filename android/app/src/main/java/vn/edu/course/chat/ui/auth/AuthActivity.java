@@ -1,5 +1,6 @@
 package vn.edu.course.chat.ui.auth;
 
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ProgressBar;
@@ -14,9 +15,12 @@ import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 
 import java.io.IOException;
+import java.security.GeneralSecurityException;
 
 import retrofit2.HttpException;
+import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
+import vn.edu.course.chat.ui.inbox.MainActivity;
 
 public class AuthActivity extends AppCompatActivity {
     private TextInputLayout phoneInputLayout;
@@ -30,6 +34,10 @@ public class AuthActivity extends AppCompatActivity {
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (redirectIfSessionExists()) {
+            return;
+        }
+
         setContentView(R.layout.activity_auth);
 
         phoneInputLayout = findViewById(R.id.phone_input_layout);
@@ -62,6 +70,7 @@ public class AuthActivity extends AppCompatActivity {
                     getString(R.string.login_success, response.user.displayName),
                     Toast.LENGTH_LONG
             ).show();
+            openMainActivity();
         });
 
         authViewModel.getLoginError().observe(this, error -> {
@@ -113,5 +122,22 @@ public class AuthActivity extends AppCompatActivity {
         }
 
         Toast.makeText(this, R.string.login_generic_error, Toast.LENGTH_LONG).show();
+    }
+
+    private boolean redirectIfSessionExists() {
+        try {
+            if (((ChatApp) getApplication()).hasStoredSession()) {
+                openMainActivity();
+                return true;
+            }
+        } catch (GeneralSecurityException | IOException error) {
+            Toast.makeText(this, R.string.session_restore_error, Toast.LENGTH_LONG).show();
+        }
+        return false;
+    }
+
+    private void openMainActivity() {
+        startActivity(new Intent(this, MainActivity.class));
+        finish();
     }
 }

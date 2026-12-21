@@ -2,6 +2,9 @@ package vn.edu.course.chat;
 
 import android.app.Application;
 
+import java.io.IOException;
+import java.security.GeneralSecurityException;
+
 import vn.edu.course.chat.data.remote.ApiClient;
 import vn.edu.course.chat.data.remote.ApiService;
 import vn.edu.course.chat.data.repository.AuthRepository;
@@ -10,11 +13,12 @@ import vn.edu.course.chat.session.TokenStore;
 public class ChatApp extends Application {
     private ApiService apiService;
     private AuthRepository authRepository;
+    private TokenStore tokenStore;
 
     @Override
     public void onCreate() {
         super.onCreate();
-        TokenStore tokenStore = new TokenStore(this);
+        tokenStore = new TokenStore(this);
         apiService = ApiClient.create(BuildConfig.BASE_URL, tokenStore);
         authRepository = new AuthRepository(apiService, tokenStore);
     }
@@ -25,5 +29,9 @@ public class ChatApp extends Application {
 
     public AuthRepository getAuthRepository() {
         return authRepository;
+    }
+
+    public boolean hasStoredSession() throws GeneralSecurityException, IOException {
+        return tokenStore.getAccessToken() != null;
     }
 }

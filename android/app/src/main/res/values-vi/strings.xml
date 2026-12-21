@@ -11,6 +11,8 @@
     <string name="login_network_error">Không kết nối được máy chủ. Hãy kiểm tra mạng.</string>
     <string name="login_generic_error">Đăng nhập thất bại. Vui lòng thử lại.</string>
     <string name="login_success">Đăng nhập thành công với tài khoản %1$s.</string>
+    <string name="session_restore_error">Không thể khôi phục phiên đăng nhập. Vui lòng đăng nhập lại.</string>
+    <string name="inbox_empty_state">Chưa có cuộc trò chuyện nào.</string>
     <string name="register">Đăng ký</string>
     <string name="phone_number">Số điện thoại</string>
     <string name="password">Mật khẩu</string>

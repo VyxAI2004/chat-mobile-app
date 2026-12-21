@@ -18,6 +18,12 @@ public final class AuthInterceptor implements Interceptor {
 
     @Override
     public Response intercept(Chain chain) throws IOException {
+        Request request = chain.request();
+        String path = request.url().encodedPath();
+        if ("/api/auth/login".equals(path) || "/api/auth/register".equals(path)) {
+            return chain.proceed(request);
+        }
+
         String accessToken;
         try {
             accessToken = tokenStore.getAccessToken();
@@ -25,7 +31,6 @@ public final class AuthInterceptor implements Interceptor {
             throw new IOException("Unable to read stored access token.", error);
         }
 
-        Request request = chain.request();
         if (accessToken != null) {
             request = request.newBuilder()
                     .header("Authorization", "Bearer " + accessToken)

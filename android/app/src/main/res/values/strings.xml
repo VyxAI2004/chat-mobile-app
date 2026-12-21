@@ -11,6 +11,8 @@
     <string name="login_network_error">Could not reach the server. Check your connection.</string>
     <string name="login_generic_error">Sign in failed. Please try again.</string>
     <string name="login_success">Signed in as %1$s.</string>
+    <string name="session_restore_error">Could not restore your saved session. Please sign in again.</string>
+    <string name="inbox_empty_state">No conversations yet.</string>
     <string name="register">Register</string>
     <string name="phone_number">Phone Number</string>
     <string name="password">Password</string>
