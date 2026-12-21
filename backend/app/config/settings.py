@@ -40,12 +40,39 @@ class Settings(BaseSettings):
     # File upload configuration
     MAX_FILE_SIZE_BYTES: int = 100 * 1024 * 1024  # 100MB
     ALLOWED_FILE_TYPES: list[str] = [
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/gif",
+        "audio/mpeg",
+        "audio/mp4",
+        "audio/ogg",
+        "audio/wav",
+        "audio/x-wav",
+        "audio/aac",
+        "video/mp4",
         "application/pdf",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/zip",
         "text/plain",
-        "text/markdown",
     ]
-    ALLOWED_FILE_EXTENSIONS: list[str] = [".pdf", ".docx", ".txt", ".md"]
+    ALLOWED_FILE_EXTENSIONS: list[str] = [
+        ".jpg",
+        ".jpeg",
+        ".png",
+        ".webp",
+        ".gif",
+        ".mp3",
+        ".m4a",
+        ".ogg",
+        ".wav",
+        ".aac",
+        ".mp4",
+        ".pdf",
+        ".docx",
+        ".txt",
+        ".zip",
+    ]
 
     @property
     def DATABASE_URL(self) -> str:

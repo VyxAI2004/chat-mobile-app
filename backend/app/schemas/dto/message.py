@@ -57,3 +57,12 @@ class MarkReadRequest(BaseModel):
     last_read_message_id: UUID
 
     model_config = ConfigDict(extra="forbid")
+
+
+class MarkReadResponse(BaseModel):
+    message_id: UUID
+    user_id: UUID
+    delivered_at: datetime | None = None
+    read_at: datetime | None = None
+
+    model_config = ConfigDict(from_attributes=True)

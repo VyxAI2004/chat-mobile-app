@@ -5,7 +5,12 @@ from .conversation import (
     CreateConversationRequest,
 )
 from .media import MediaUploadResponse
-from .message import CreateMessageRequest, MarkReadRequest, MessageResponse
+from .message import (
+    CreateMessageRequest,
+    MarkReadRequest,
+    MarkReadResponse,
+    MessageResponse,
+)
 from .user import UserResponse, UserUpdateRequest
 
 __all__ = [
@@ -16,6 +21,7 @@ __all__ = [
     "CreateMessageRequest",
     "LoginRequest",
     "MarkReadRequest",
+    "MarkReadResponse",
     "MediaUploadResponse",
     "MessageResponse",
     "RegisterRequest",
