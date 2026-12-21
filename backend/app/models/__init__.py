@@ -1,7 +1,8 @@
+from app.shared.enums import ConversationMemberRole, ConversationType, MessageType
+
 from .base import Base
 from .conversation import Conversation
 from .conversation_member import ConversationMember
-from app.shared.enums import ConversationMemberRole, ConversationType, MessageType
 from .message import Message
 from .message_receipt import MessageReceipt
 from .user import User

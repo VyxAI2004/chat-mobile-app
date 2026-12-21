@@ -1,10 +1,9 @@
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
-from sqlalchemy.orm import sessionmaker
 from collections.abc import Generator
 
-from app.config.settings import settings
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
 
+from app.config.settings import settings
 
 engine = create_engine(
     settings.DATABASE_URL,

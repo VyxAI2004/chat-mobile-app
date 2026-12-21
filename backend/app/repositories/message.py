@@ -22,6 +22,10 @@ class MessageRepository(
         stmt = self._get_query().where(Message.client_id == client_id)
         return self.db.execute(stmt).scalars().first()
 
+    def get_by_media_url(self, media_url: str) -> Message | None:
+        stmt = self._get_query().where(Message.media_url == media_url)
+        return self.db.execute(stmt).scalars().first()
+
     def list_before(
         self,
         conversation_id: UUID,
@@ -60,7 +64,7 @@ class MessageRepository(
             .where(
                 Message.conversation_id == conversation_id,
                 Message.sender_id != user_id,
-                Message.is_deleted == False,
+                Message.is_deleted.is_(False),
                 ~read_receipt,
             )
         )

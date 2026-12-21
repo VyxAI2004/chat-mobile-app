@@ -3,10 +3,14 @@ import functools
 import inspect
 import logging
 import sys
-from typing import Any, Callable
+from typing import Callable, ParamSpec, TypeVar, cast
+
 from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
+
+P = ParamSpec("P")
+R = TypeVar("R")
 
 
 def configure_utf8_stdio() -> None:
@@ -19,8 +23,10 @@ def configure_utf8_stdio() -> None:
             except Exception:
                 pass
 
-def service_boundary(operation_name: str):
-    def decorator(func: Callable[..., Any]):
+def service_boundary(
+    operation_name: str,
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    def decorator(func: Callable[P, R]) -> Callable[P, R]:
         if inspect.isasyncgenfunction(func):
             @functools.wraps(func)
             async def async_gen_wrapper(*args, **kwargs):
@@ -44,7 +50,7 @@ def service_boundary(operation_name: str):
                         raise
                     logger.error(f"Failed operation [{operation_name}]: {str(e)}", exc_info=True)
                     raise RuntimeError(f"Service error during {operation_name}: {str(e)}") from e
-            return async_gen_wrapper
+            return cast(Callable[P, R], async_gen_wrapper)
         elif asyncio.iscoroutinefunction(func):
             @functools.wraps(func)
             async def async_wrapper(*args, **kwargs):
@@ -64,7 +70,7 @@ def service_boundary(operation_name: str):
                         raise
                     logger.error(f"Failed operation [{operation_name}]: {str(e)}", exc_info=True)
                     raise RuntimeError(f"Service error during {operation_name}: {str(e)}") from e
-            return async_wrapper
+            return cast(Callable[P, R], async_wrapper)
         else:
             @functools.wraps(func)
             def sync_wrapper(*args, **kwargs):
@@ -84,5 +90,5 @@ def service_boundary(operation_name: str):
                         raise
                     logger.error(f"Failed operation [{operation_name}]: {str(e)}", exc_info=True)
                     raise RuntimeError(f"Service error during {operation_name}: {str(e)}") from e
-            return sync_wrapper
+            return cast(Callable[P, R], sync_wrapper)
     return decorator

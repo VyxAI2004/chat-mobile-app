@@ -1,13 +1,12 @@
-from functools import lru_cache
 import logging
 import os
+from functools import lru_cache
 from pathlib import Path
 
-logger = logging.getLogger(__name__)
-
-from pydantic import ConfigDict
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL
+
+logger = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parents[2]
 APP_ENV = os.getenv("APP_ENV", "dev").lower()
@@ -85,7 +84,7 @@ class Settings(BaseSettings):
             database=self.DB_NAME,
         ).render_as_string(hide_password=False)
 
-    model_config = ConfigDict(
+    model_config = SettingsConfigDict(
         env_file=str(BASE_DIR / (".env.test" if APP_ENV == "test" else ".env")),
         env_file_encoding="utf-8",
         extra="ignore",
@@ -95,7 +94,7 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()
+    return Settings()  # type: ignore[call-arg]
 
 
 settings = get_settings()

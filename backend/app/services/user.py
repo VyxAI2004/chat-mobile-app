@@ -7,28 +7,39 @@ from fastapi import HTTPException, status
 from app.core.logger import service_boundary
 from app.core.unit_of_work import UnitOfWork
 from app.models.user import User
+from app.schemas.dto.auth import RegisterRequest
 from app.schemas.dto.user import UserResponse, UserUpdateRequest
 
+from .base import BaseService
 
-class UserService:
+
+class UserService(BaseService[User, RegisterRequest, UserUpdateRequest]):
     def __init__(self, uow: UnitOfWork) -> None:
-        self.uow = uow
+        super().__init__(uow.users, uow)
 
     @service_boundary("Get current user")
     def get_me(self, user_id: UUID) -> UserResponse:
-        with self.uow:
-            return UserResponse.model_validate(self._get_or_404(user_id))
+        user = self.get(user_id)
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found",
+            )
+        return UserResponse.model_validate(user)
 
     @service_boundary("Update current user")
     def update_me(
         self, user_id: UUID, payload: UserUpdateRequest
     ) -> UserResponse:
-        with self.uow:
-            user = self._get_or_404(user_id)
-            updated = self.uow.users.update(
-                user, payload.model_dump(exclude_unset=True)
+        updated = self.update(
+            user_id, payload.model_dump(exclude_unset=True)
+        )
+        if updated is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User not found",
             )
-            return UserResponse.model_validate(updated)
+        return UserResponse.model_validate(updated)
 
     @service_boundary("Search users")
     def search_users(
@@ -47,12 +58,3 @@ class UserService:
                 limit=max(1, min(limit, 100)),
             )
             return [UserResponse.model_validate(user) for user in users]
-
-    def _get_or_404(self, user_id: UUID) -> User:
-        user = self.uow.users.get(user_id)
-        if user is None:
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="User not found",
-            )
-        return user

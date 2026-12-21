@@ -1,10 +1,12 @@
-from passlib.context import CryptContext
-from datetime import datetime, timedelta, timezone
-from fastapi import HTTPException, status
 import hashlib
-from jose import JWTError, jwt
-from uuid import UUID
 import uuid
+from datetime import datetime, timedelta, timezone
+from typing import cast
+from uuid import UUID
+
+from fastapi import HTTPException, status
+from jose import JWTError, jwt
+from passlib.context import CryptContext
 
 from app.config.settings import settings
 
@@ -12,15 +14,15 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
 def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
+    return cast(str, pwd_context.hash(password))
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    return cast(bool, pwd_context.verify(plain_password, hashed_password))
 
 
 def needs_rehash(hashed_password: str) -> bool:
-    return pwd_context.needs_update(hashed_password)
+    return cast(bool, pwd_context.needs_update(hashed_password))
 
 
 def create_access_token(user_id: UUID) -> str:
@@ -43,7 +45,7 @@ def create_refresh_token(user_id: UUID, token_id: str | None = None) -> str:
 
 
 def decode_refresh_token(token: str) -> UUID:
-    return decode_refresh_token_payload(token)["user_id"]
+    return cast(UUID, decode_refresh_token_payload(token)["user_id"])
 
 
 def decode_refresh_token_payload(token: str) -> dict:
@@ -56,12 +58,15 @@ def decode_refresh_token_payload(token: str) -> dict:
 
 
 def decode_access_token(token: str) -> UUID:
-    return _decode_token(
-        token=token,
-        secret_key=settings.JWT_SECRET_KEY,
-        expected_type="access",
-        invalid_detail="Invalid access token",
-    )["user_id"]
+    return cast(
+        UUID,
+        _decode_token(
+            token=token,
+            secret_key=settings.JWT_SECRET_KEY,
+            expected_type="access",
+            invalid_detail="Invalid access token",
+        )["user_id"],
+    )
 
 
 def hash_token(token: str) -> str:
@@ -77,7 +82,9 @@ def _create_token(user_id: UUID, secret_key: str, expires_delta: timedelta, toke
         "iat": int(now.timestamp()),
         "exp": now + expires_delta,
     }
-    return jwt.encode(payload, secret_key, algorithm=settings.JWT_ALGORITHM)
+    return cast(
+        str, jwt.encode(payload, secret_key, algorithm=settings.JWT_ALGORITHM)
+    )
 
 
 def _decode_token(token: str, secret_key: str, expected_type: str, invalid_detail: str) -> dict:

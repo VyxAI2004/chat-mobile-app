@@ -104,7 +104,7 @@ class ConversationRepository(
             select(Message)
             .where(
                 Message.conversation_id.in_(conversation_ids),
-                Message.is_deleted == False,
+                Message.is_deleted.is_(False),
             )
             .order_by(
                 Message.conversation_id.asc(),
@@ -135,7 +135,7 @@ class ConversationRepository(
             .where(
                 Message.conversation_id.in_(conversation_ids),
                 Message.sender_id != user_id,
-                Message.is_deleted == False,
+                Message.is_deleted.is_(False),
                 ~read_receipt,
             )
             .group_by(Message.conversation_id)

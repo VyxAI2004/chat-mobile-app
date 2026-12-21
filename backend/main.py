@@ -3,30 +3,27 @@ import os
 import sys
 import time
 
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import ResponseValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from app.api.routes import routers
+from app.config.settings import settings
+from app.core.database import engine
 from app.core.logger import configure_utf8_stdio
+from app_environment import AppEnvironment
 
 configure_utf8_stdio()
 
-# Root logging: without this, app loggers propagate to the lastResort handler
-# (WARNING+ only, legacy console encoding) and INFO diagnostics are lost.
-# Note: logging.basicConfig(encoding=...) only applies when filename is set, so
-# we reconfigure sys.stderr to UTF-8 above and attach a StreamHandler explicitly.
 logging.basicConfig(
     level=os.environ.get("LOG_LEVEL", "INFO"),
     format="%(asctime)s %(name)s %(levelname)s %(message)s",
     handlers=[logging.StreamHandler(sys.stderr)],
     force=True,
 )
-
-from fastapi import FastAPI, Request
-from fastapi.exceptions import ResponseValidationError
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
-
-from app_environment import AppEnvironment
-from app.api.routes import routers
-from app.config.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -95,6 +92,7 @@ elif AppEnvironment.is_remote_env(settings.APP_ENV):
     )
 
 app.include_router(routers.api_router)
+app.include_router(routers.root_router)
 
 
 @app.exception_handler(ResponseValidationError)
@@ -122,8 +120,6 @@ def health_check():
 def readiness_check():
     checks: dict[str, str] = {}
     try:
-        from sqlalchemy import text
-        from app.core.database import engine
         with engine.connect() as connection:
             connection.execute(text("SELECT 1"))
         checks["postgres"] = "ok"
@@ -132,5 +128,4 @@ def readiness_check():
         checks["postgres"] = "error"
     if all(value == "ok" for value in checks.values()):
         return {"status": "ready", "checks": checks}
-    from fastapi import HTTPException
     raise HTTPException(status_code=503, detail={"status": "not_ready", "checks": checks})

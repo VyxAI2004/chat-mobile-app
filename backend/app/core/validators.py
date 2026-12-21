@@ -1,5 +1,7 @@
 from pathlib import Path
+
 from fastapi import HTTPException
+
 from app.config.settings import settings
 
 MAGIC_BYTES = {
@@ -10,7 +12,7 @@ MAGIC_BYTES = {
 }
 
 
-def validate_file_size(file_size: int, max_size: int = None) -> None:
+def validate_file_size(file_size: int, max_size: int | None = None) -> None:
     if max_size is None:
         max_size = settings.MAX_FILE_SIZE_BYTES
     
@@ -28,8 +30,8 @@ def validate_file_size(file_size: int, max_size: int = None) -> None:
 def validate_file_type(
     file_bytes: bytes,
     filename: str,
-    allowed_types: list[str] = None,
-    allowed_extensions: list[str] = None
+    allowed_types: list[str] | None = None,
+    allowed_extensions: list[str] | None = None
 ) -> None:
     if allowed_types is None:
         allowed_types = settings.ALLOWED_FILE_TYPES

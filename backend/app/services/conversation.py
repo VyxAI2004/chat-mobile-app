@@ -20,10 +20,14 @@ from app.schemas.dto.message import (
 )
 from app.shared.enums import ConversationMemberRole, ConversationType
 
+from .base import BaseService
 
-class ConversationService:
+
+class ConversationService(
+    BaseService[Conversation, CreateConversationRequest, CreateConversationRequest]
+):
     def __init__(self, uow: UnitOfWork) -> None:
-        self.uow = uow
+        super().__init__(uow.conversations, uow)
 
     @service_boundary("Create conversation")
     def create_conversation(
@@ -59,7 +63,7 @@ class ConversationService:
         current_user_id: UUID,
         conversation_id: UUID,
         payload: MarkReadRequest,
-    ) -> MarkReadResponse:
+    ) -> tuple[MarkReadResponse, list[UUID]]:
         with self.uow:
             self._get_for_user_or_404(conversation_id, current_user_id)
             target = self.uow.messages.get(payload.last_read_message_id)
@@ -85,7 +89,23 @@ class ConversationService:
             receipt = self.uow.message_receipts.get_receipt(
                 target.id, current_user_id
             )
-            return MarkReadResponse.model_validate(receipt)
+            members = self.uow.conversation_members.list_by_conversation(
+                conversation_id
+            )
+            other_member_ids = [
+                member.user_id
+                for member in members
+                if member.user_id != current_user_id
+            ]
+            return MarkReadResponse.model_validate(receipt), other_member_ids
+
+    @service_boundary("Get conversation for user")
+    def get_for_user(
+        self, conversation_id: UUID, user_id: UUID
+    ) -> ConversationResponse:
+        with self.uow:
+            conversation = self._get_for_user_or_404(conversation_id, user_id)
+            return ConversationResponse.model_validate(conversation)
 
     def _create_direct(
         self, current_user_id: UUID, payload: CreateConversationRequest

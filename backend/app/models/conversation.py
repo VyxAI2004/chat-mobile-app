@@ -8,8 +8,9 @@ from sqlalchemy import ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import AIEntityMixin, Base
 from app.shared.enums import ConversationType
+
+from .base import AIEntityMixin, Base
 
 if TYPE_CHECKING:
     from .conversation_member import ConversationMember

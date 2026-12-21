@@ -6,7 +6,6 @@ from uuid import UUID
 
 from sqlalchemy import (
     BigInteger,
-    Enum as SAEnum,
     Float,
     ForeignKey,
     Index,
@@ -14,11 +13,13 @@ from sqlalchemy import (
     String,
     Text,
 )
+from sqlalchemy import Enum as SAEnum
 from sqlalchemy.dialects.postgresql import UUID as PGUUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from .base import AIEntityMixin, Base
 from app.shared.enums import MessageType
+
+from .base import AIEntityMixin, Base
 
 if TYPE_CHECKING:
     from .conversation import Conversation

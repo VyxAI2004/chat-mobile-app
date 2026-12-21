@@ -1,8 +1,8 @@
-from typing import Generic, List, Optional, Type, TypeVar, Any, Dict
+from typing import Any, Dict, Generic, List, Optional, Type, TypeVar, cast
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import and_, delete, select, func, asc, desc, update
+from sqlalchemy import CursorResult, and_, asc, delete, desc, func, select, update
 from sqlalchemy.orm import Session
 from sqlalchemy.sql import Select
 
@@ -18,12 +18,10 @@ class BaseRepository(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
         self.model = model
         self.db = db
 
-    #  HELPERS 
     def _get_query(self, include_deleted: bool = False) -> Select:
-        """Base query có hỗ trợ Soft Delete"""
         query = select(self.model)
         if not include_deleted and issubclass(self.model, SoftDeleteMixin):
-            query = query.where(self.model.is_deleted == False)
+            query = query.where(self.model.is_deleted.is_(False))
         return query
 
     def _apply_filters(self, query: Select, filters: Optional[Dict[str, Any]] = None) -> Select:
@@ -82,9 +80,11 @@ class BaseRepository(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
                 query = query.order_by(direction(getattr(self.model, field_name)))
         return query
 
-    #  READ OPERATIONS 
-    def get(self, id: UUID, include_deleted: bool = False, options: List = None) -> Optional[ModelType]:
-        query = self._get_query(include_deleted).where(self.model.id == id)
+    def get(
+        self, id: UUID, include_deleted: bool = False, options: Optional[List] = None
+    ) -> Optional[ModelType]:
+        model_id = getattr(self.model, "id")
+        query = self._get_query(include_deleted).where(model_id == id)
         if options:
             query = query.options(*options)
         return self.db.execute(query).scalars().first()
@@ -106,14 +106,14 @@ class BaseRepository(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
         if options:
             query = query.options(*options)
 
-        return self.db.execute(query.offset(skip).limit(limit)).scalars().all()
+        return list(self.db.execute(query.offset(skip).limit(limit)).scalars().all())
 
     def count(self, filters: Optional[Dict] = None, include_deleted: bool = False) -> int:
         query = select(func.count()).select_from(self.model)
         if not include_deleted and issubclass(self.model, SoftDeleteMixin):
-            query = query.where(self.model.is_deleted == False)
+            query = query.where(self.model.is_deleted.is_(False))
         query = self._apply_filters(query, filters)
-        return self.db.scalar(query)
+        return self.db.scalar(query) or 0
 
     def exists(self, filters: Dict[str, Any]) -> bool:
         query = select(1).select_from(self.model)
@@ -125,7 +125,6 @@ class BaseRepository(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
         query = self._apply_filters(query, filters)
         return self.db.execute(query).scalars().first()
 
-    #  WRITE OPERATIONS (Chuẩn ACID) 
     def _obj_to_dict(self, obj_in: CreateSchemaType | UpdateSchemaType | Dict[str, Any]) -> Dict[str, Any]:
         if isinstance(obj_in, dict):
             return obj_in
@@ -133,16 +132,14 @@ class BaseRepository(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
             return obj_in.model_dump(exclude_unset=True)
         return obj_in.dict(exclude_unset=True)
 
-    def create(self, obj_in: CreateSchemaType) -> ModelType:
-        """Tạo mới object - Chỉ flush để sinh ID, tuyệt đối không commit tại đây"""
+    def create(self, obj_in: CreateSchemaType | Dict[str, Any]) -> ModelType:
         db_obj = self.model(**self._obj_to_dict(obj_in))
         self.db.add(db_obj)
-        self.db.flush()  # Đẩy xuống DB tạm thời
+        self.db.flush()
         self.db.refresh(db_obj)
         return db_obj
 
     def update(self, db_obj: ModelType, obj_in: UpdateSchemaType | Dict[str, Any]) -> ModelType:
-        """Cập nhật dữ liệu - Chỉ flush, không tự ý commit"""
         if isinstance(obj_in, dict):
             update_data = obj_in
         else:
@@ -158,22 +155,22 @@ class BaseRepository(Generic[ModelType, CreateSchemaType, UpdateSchemaType]):
         return db_obj
 
     def soft_delete(self, id: UUID) -> bool:
-        """Tối ưu bằng câu lệnh UPDATE trực tiếp, tiết kiệm 1 query SELECT"""
         if not issubclass(self.model, SoftDeleteMixin):
             return False
 
+        model_id = getattr(self.model, "id")
         stmt = (
             update(self.model)
-            .where(self.model.id == id, self.model.is_deleted == False)
+            .where(model_id == id, self.model.is_deleted.is_(False))
             .values(is_deleted=True, deleted_at=func.now())
         )
-        result = self.db.execute(stmt)
+        result = cast(CursorResult[Any], self.db.execute(stmt))
         self.db.flush()
         return result.rowcount > 0
 
     def hard_delete(self, id: UUID) -> bool:
-        """Xóa vĩnh viễn bản ghi khỏi DB - Chỉ gọi flush"""
-        stmt = delete(self.model).where(self.model.id == id)
-        result = self.db.execute(stmt)
+        model_id = getattr(self.model, "id")
+        stmt = delete(self.model).where(model_id == id)
+        result = cast(CursorResult[Any], self.db.execute(stmt))
         self.db.flush()
         return result.rowcount > 0
