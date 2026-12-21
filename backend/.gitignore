@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+.pytest_cache/
+.test-parse-cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+.tox/
+
+# Environment & secrets (keep examples tracked)
+.env
+.env.*
+!.env.example
+!.env.production.example
+/.env.production
+
+# Logs
+*.log
+logs/
+
+# Runtime storage: uploads, caches, generated artifacts
+storage/
+
+# Local scratch dirs created in the repo root by pip/tests runs
+/pip-*/
+/tmp*/
+/pytest-of-*/
+/data-gym-cache/
+.cache/
+data/cookies/
+
+# Misc local files
+plan.md
+benchmarks/results/
+TEST*.xml
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
