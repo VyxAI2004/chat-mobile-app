@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Query, WebSocket
+from fastapi import APIRouter, Header, HTTPException, Query, WebSocket
 from starlette.websockets import WebSocketDisconnect
 
 from app.api.websocket_manager import connection_manager
@@ -13,10 +13,17 @@ router = APIRouter(tags=["websocket"])
 
 @router.websocket("/ws")
 async def websocket_endpoint(
-    websocket: WebSocket, token: str = Query(...)
+    websocket: WebSocket,
+    token: str | None = Query(default=None),
+    authorization: str | None = Header(default=None),
 ) -> None:
+    access_token = _extract_access_token(authorization, token)
+    if access_token is None:
+        await websocket.accept()
+        await websocket.close(code=4401)
+        return
     try:
-        user_id = decode_access_token(token)
+        user_id = decode_access_token(access_token)
     except HTTPException:
         await websocket.accept()
         await websocket.close(code=4401)
@@ -40,3 +47,16 @@ async def websocket_endpoint(
         connection_manager.disconnect(user_id, websocket)
     except Exception:
         connection_manager.disconnect(user_id, websocket)
+
+
+def _extract_access_token(
+    authorization: str | None,
+    query_token: str | None,
+) -> str | None:
+    if authorization is None:
+        return query_token
+
+    scheme, separator, credentials = authorization.partition(" ")
+    if separator and scheme.lower() == "bearer" and credentials.strip():
+        return credentials.strip()
+    return None

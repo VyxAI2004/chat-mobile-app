@@ -29,6 +29,12 @@
     <string name="chat_request_error">Gửi tin nhắn thất bại. Vui lòng thử lại.</string>
     <string name="session_expired">Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.</string>
     <string name="sending">Đang gửi…</string>
+    <string name="chat_realtime_connecting">Đang kết nối…</string>
+    <string name="chat_realtime_connected">Đang trực tuyến</string>
+    <string name="chat_realtime_reconnecting">Đang kết nối lại…</string>
+    <string name="chat_realtime_auth_error">Vui lòng đăng nhập lại để nhận tin nhắn trực tiếp.</string>
+    <string name="chat_realtime_error">Lỗi kết nối trực tiếp.</string>
+    <string name="chat_realtime_paused">Đã tạm dừng</string>
     <string name="register">Đăng ký</string>
     <string name="phone_number">Số điện thoại</string>
     <string name="password">Mật khẩu</string>

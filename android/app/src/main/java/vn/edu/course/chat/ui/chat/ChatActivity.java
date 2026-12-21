@@ -20,6 +20,7 @@ import java.util.Collections;
 
 import retrofit2.HttpException;
 import vn.edu.course.chat.R;
+import vn.edu.course.chat.data.remote.ChatWebSocketClient;
 
 public class ChatActivity extends AppCompatActivity {
     public static final String EXTRA_CONVERSATION_ID = "conversation_id";
@@ -30,6 +31,7 @@ public class ChatActivity extends AppCompatActivity {
     private ProgressBar progressBar;
     private RecyclerView messagesList;
     private TextView emptyState;
+    private TextView connectionStatus;
     private View errorPanel;
     private EditText messageInput;
     private Button sendButton;
@@ -55,6 +57,7 @@ public class ChatActivity extends AppCompatActivity {
         progressBar = findViewById(R.id.chat_progress);
         messagesList = findViewById(R.id.messages_list);
         emptyState = findViewById(R.id.chat_empty_state);
+        connectionStatus = findViewById(R.id.chat_connection_status);
         errorPanel = findViewById(R.id.chat_error_panel);
         messageInput = findViewById(R.id.message_input);
         sendButton = findViewById(R.id.send_message_button);
@@ -82,6 +85,13 @@ public class ChatActivity extends AppCompatActivity {
             renderState();
             if (error != null) {
                 showRequestError(error);
+            }
+        });
+        chatViewModel.getRealtimeState().observe(this, this::renderRealtimeState);
+        chatViewModel.getRealtimeError().observe(this, error -> {
+            if (error != null) {
+                Toast.makeText(this, R.string.chat_realtime_error, Toast.LENGTH_LONG).show();
+                chatViewModel.consumeRealtimeError();
             }
         });
         chatViewModel.getSentMessage().observe(this, sentMessage -> {
@@ -117,6 +127,22 @@ public class ChatActivity extends AppCompatActivity {
         });
 
         chatViewModel.loadMessagesIfNeeded(conversationId);
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (chatViewModel != null) {
+            chatViewModel.startRealtime();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        if (chatViewModel != null) {
+            chatViewModel.stopRealtime();
+        }
+        super.onStop();
     }
 
     private void sendCurrentMessage() {
@@ -168,5 +194,34 @@ public class ChatActivity extends AppCompatActivity {
         } else {
             Toast.makeText(this, R.string.chat_request_error, Toast.LENGTH_LONG).show();
         }
+    }
+
+    private void renderRealtimeState(ChatWebSocketClient.State state) {
+        if (connectionStatus == null || state == null) {
+            return;
+        }
+        int message;
+        switch (state) {
+            case CONNECTED:
+                message = R.string.chat_realtime_connected;
+                break;
+            case RECONNECTING:
+                message = R.string.chat_realtime_reconnecting;
+                break;
+            case AUTHENTICATION_REQUIRED:
+                message = R.string.chat_realtime_auth_error;
+                break;
+            case ERROR:
+                message = R.string.chat_realtime_error;
+                break;
+            case PAUSED:
+                message = R.string.chat_realtime_paused;
+                break;
+            case CONNECTING:
+            default:
+                message = R.string.chat_realtime_connecting;
+                break;
+        }
+        connectionStatus.setText(message);
     }
 }

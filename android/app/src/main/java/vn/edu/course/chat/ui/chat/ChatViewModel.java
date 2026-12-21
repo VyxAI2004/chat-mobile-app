@@ -9,10 +9,15 @@ import androidx.lifecycle.MutableLiveData;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import vn.edu.course.chat.BuildConfig;
 import vn.edu.course.chat.ChatApp;
+import vn.edu.course.chat.data.remote.ChatWebSocketClient;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 import vn.edu.course.chat.data.repository.ConversationRepository;
@@ -25,15 +30,62 @@ public class ChatViewModel extends AndroidViewModel {
     private final MutableLiveData<MessageDto> sentMessage = new MutableLiveData<>();
     private final MutableLiveData<Throwable> error = new MutableLiveData<>();
     private final MutableLiveData<Throwable> sendError = new MutableLiveData<>();
+    private final MutableLiveData<ChatWebSocketClient.State> realtimeState =
+            new MutableLiveData<>(ChatWebSocketClient.State.PAUSED);
+    private final MutableLiveData<Throwable> realtimeError = new MutableLiveData<>();
+    private final ChatApp chatApp;
     private String conversationId;
     private String currentUserId;
     private String pendingClientId;
     private String pendingText;
     private boolean requestStarted;
+    private ChatWebSocketClient webSocketClient;
 
     public ChatViewModel(@NonNull Application application) {
         super(application);
-        conversationRepository = ((ChatApp) application).getConversationRepository();
+        chatApp = (ChatApp) application;
+        conversationRepository = chatApp.getConversationRepository();
+    }
+
+    public void startRealtime() {
+        if (webSocketClient != null) {
+            webSocketClient.start();
+            return;
+        }
+        webSocketClient = new ChatWebSocketClient(
+                BuildConfig.BASE_URL,
+                chatApp.getTokenStore(),
+                new ChatWebSocketClient.Listener() {
+                    @Override
+                    public void onStateChanged(ChatWebSocketClient.State state) {
+                        realtimeState.setValue(state);
+                    }
+
+                    @Override
+                    public void onMessage(MessageDto message) {
+                        if (message.conversationId.equals(conversationId)) {
+                            addMessage(message);
+                        }
+                    }
+
+                    @Override
+                    public void onReconnected() {
+                        refreshMessagesAfterReconnect();
+                    }
+
+                    @Override
+                    public void onError(Throwable requestError) {
+                        realtimeError.setValue(requestError);
+                    }
+                }
+        );
+        webSocketClient.start();
+    }
+
+    public void stopRealtime() {
+        if (webSocketClient != null) {
+            webSocketClient.stop();
+        }
     }
 
     public LiveData<Boolean> getLoading() {
@@ -56,12 +108,24 @@ public class ChatViewModel extends AndroidViewModel {
         sentMessage.setValue(null);
     }
 
+    public LiveData<Throwable> getRealtimeError() {
+        return realtimeError;
+    }
+
+    public void consumeRealtimeError() {
+        realtimeError.setValue(null);
+    }
+
     public LiveData<Throwable> getError() {
         return error;
     }
 
     public LiveData<Throwable> getSendError() {
         return sendError;
+    }
+
+    public LiveData<ChatWebSocketClient.State> getRealtimeState() {
+        return realtimeState;
     }
 
     public String getCurrentUserId() {
@@ -121,13 +185,7 @@ public class ChatViewModel extends AndroidViewModel {
                             pendingClientId = null;
                             pendingText = null;
                         }
-                        List<MessageDto> updated = new ArrayList<>(
-                                messages.getValue() == null
-                                        ? Collections.emptyList()
-                                        : messages.getValue()
-                        );
-                        updated.add(message);
-                        messages.postValue(updated);
+                        addMessage(message);
                         sentMessage.postValue(message);
                     }
 
@@ -146,8 +204,10 @@ public class ChatViewModel extends AndroidViewModel {
                 new ConversationRepository.MessagesCallback() {
                     @Override
                     public void onSuccess(List<MessageDto> result) {
-                        List<MessageDto> chronological = new ArrayList<>(result);
-                        Collections.reverse(chronological);
+                        List<MessageDto> chronological = mergeMessages(
+                                messages.getValue(),
+                                result
+                        );
                         loading.postValue(false);
                         messages.postValue(chronological);
                     }
@@ -159,5 +219,70 @@ public class ChatViewModel extends AndroidViewModel {
                     }
                 }
         );
+    }
+
+    private void refreshMessagesAfterReconnect() {
+        if (conversationId == null) {
+            return;
+        }
+        if (currentUserId == null) {
+            loadMessages(conversationId);
+            return;
+        }
+        conversationRepository.getMessages(
+                conversationId,
+                new ConversationRepository.MessagesCallback() {
+                    @Override
+                    public void onSuccess(List<MessageDto> result) {
+                        messages.postValue(mergeMessages(messages.getValue(), result));
+                    }
+
+                    @Override
+                    public void onError(Throwable requestError) {
+                        realtimeError.postValue(requestError);
+                    }
+                }
+        );
+    }
+
+    private void addMessage(MessageDto message) {
+        messages.postValue(mergeMessages(
+                messages.getValue(),
+                Collections.singletonList(message)
+        ));
+    }
+
+    private static List<MessageDto> mergeMessages(
+            List<MessageDto> existing,
+            List<MessageDto> incoming
+    ) {
+        Map<String, MessageDto> uniqueMessages = new LinkedHashMap<>();
+        if (existing != null) {
+            for (MessageDto message : existing) {
+                if (message.id != null) {
+                    uniqueMessages.put(message.id, message);
+                }
+            }
+        }
+        for (MessageDto message : incoming) {
+            if (message.id != null) {
+                uniqueMessages.put(message.id, message);
+            }
+        }
+
+        List<MessageDto> chronological = new ArrayList<>(uniqueMessages.values());
+        chronological.sort(Comparator
+                .comparingLong((MessageDto message) -> message.serverTimeMs)
+                .thenComparing(message -> message.id));
+        return chronological;
+    }
+
+    @Override
+    protected void onCleared() {
+        if (webSocketClient != null) {
+            webSocketClient.dispose();
+            webSocketClient = null;
+        }
+        super.onCleared();
     }
 }

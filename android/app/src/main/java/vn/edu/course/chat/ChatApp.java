@@ -38,6 +38,10 @@ public class ChatApp extends Application {
         return conversationRepository;
     }
 
+    public TokenStore getTokenStore() {
+        return tokenStore;
+    }
+
     public boolean hasStoredSession() throws GeneralSecurityException, IOException {
         return tokenStore.getAccessToken() != null;
     }
