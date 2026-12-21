@@ -83,6 +83,10 @@
     <string name="profile_load_error">Không thể tải hồ sơ.</string>
     <string name="profile_update_error">Không thể lưu hồ sơ. Vui lòng thử lại.</string>
     <string name="profile_saved">Đã cập nhật hồ sơ.</string>
+    <string name="logout">Đăng xuất</string>
+    <string name="logout_confirmation_title">Đăng xuất?</string>
+    <string name="logout_confirmation_message">Bạn sẽ cần đăng nhập lại để sử dụng tài khoản này.</string>
+    <string name="logout_failed">Không thể đăng xuất. Vui lòng thử lại.</string>
     <string name="send">Gửi</string>
     <string name="type_message">Nhập tin nhắn...</string>
 </resources>

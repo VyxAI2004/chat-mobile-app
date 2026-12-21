@@ -146,4 +146,14 @@
         android:layout_marginBottom="16dp"
         android:text="@string/profile_save"
         android:visibility="gone" />
+
+    <Button
+        android:id="@+id/profile_logout_button"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="16dp"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="16dp"
+        android:text="@string/logout"
+        android:textColor="?attr/colorError" />
 </LinearLayout>
