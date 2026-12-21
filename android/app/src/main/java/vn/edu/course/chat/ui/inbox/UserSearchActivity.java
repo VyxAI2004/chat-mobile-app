@@ -2,12 +2,13 @@ package vn.edu.course.chat.ui.inbox;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.view.View;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
@@ -16,11 +17,14 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import java.io.IOException;
-import java.util.Collections;
-import java.util.List;
-
 import com.google.android.material.textfield.TextInputLayout;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import retrofit2.HttpException;
 import vn.edu.course.chat.R;
@@ -30,10 +34,19 @@ import vn.edu.course.chat.ui.chat.ChatActivity;
 
 public class UserSearchActivity extends AppCompatActivity {
     private TextInputLayout phoneInputLayout;
+    private TextInputLayout groupNameLayout;
     private EditText phoneInput;
+    private EditText groupNameInput;
     private Button searchButton;
+    private Button groupModeButton;
+    private Button showRecentButton;
+    private Button createGroupButton;
     private ProgressBar searchProgress;
     private RecyclerView usersList;
+    private TextView title;
+    private TextView phoneInstruction;
+    private TextView recentLabel;
+    private TextView selectedSummary;
     private TextView emptyState;
     private View errorPanel;
     private UserSearchAdapter userAdapter;
@@ -45,27 +58,47 @@ public class UserSearchActivity extends AppCompatActivity {
         setContentView(R.layout.activity_user_search);
         SystemBarInsets.applyTopInset(findViewById(R.id.user_search_header));
 
+        title = findViewById(R.id.user_search_title);
         phoneInputLayout = findViewById(R.id.search_phone_layout);
+        groupNameLayout = findViewById(R.id.group_name_layout);
         phoneInput = findViewById(R.id.search_phone_input);
+        groupNameInput = findViewById(R.id.group_name_input);
         searchButton = findViewById(R.id.search_users_button);
+        groupModeButton = findViewById(R.id.group_mode_button);
+        showRecentButton = findViewById(R.id.group_show_recent_button);
+        createGroupButton = findViewById(R.id.group_create_button);
         searchProgress = findViewById(R.id.search_users_progress);
         usersList = findViewById(R.id.search_users_list);
+        phoneInstruction = findViewById(R.id.search_phone_instruction);
+        recentLabel = findViewById(R.id.group_recent_label);
+        selectedSummary = findViewById(R.id.group_selected_summary);
         emptyState = findViewById(R.id.search_empty_state);
         errorPanel = findViewById(R.id.search_error_panel);
 
         findViewById(R.id.search_back_button).setOnClickListener(view -> finish());
-        userAdapter = new UserSearchAdapter(this::openDirectConversation);
+        userAdapter = new UserSearchAdapter(this::onUserSelected);
         usersList.setLayoutManager(new LinearLayoutManager(this));
         usersList.setAdapter(userAdapter);
 
         viewModel = new ViewModelProvider(this).get(UserSearchViewModel.class);
+        viewModel.getGroupMode().observe(this, groupMode -> renderState());
         viewModel.getSearching().observe(this, searching -> renderState());
-        viewModel.getUsers().observe(this, users -> {
-            userAdapter.setUsers(users == null ? Collections.emptyList() : users);
-            renderState();
-        });
-        viewModel.getSearchError().observe(this, error -> renderState());
+        viewModel.getLoadingRecentUsers().observe(this, loading -> renderState());
         viewModel.getCreatingConversation().observe(this, creating -> renderState());
+        viewModel.getUsers().observe(this, users -> renderState());
+        viewModel.getRecentUsers().observe(this, users -> renderState());
+        viewModel.getSelectedUsers().observe(this, users -> renderState());
+        viewModel.getSearchError().observe(this, error -> renderState());
+        viewModel.getRecentUsersError().observe(this, error -> {
+            renderState();
+            if (error != null) {
+                Toast.makeText(
+                        this,
+                        R.string.group_recent_load_error,
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
         viewModel.getCreateError().observe(this, error -> {
             if (error != null) {
                 showRequestError(error);
@@ -78,7 +111,10 @@ public class UserSearchActivity extends AppCompatActivity {
             }
         });
 
+        groupModeButton.setOnClickListener(view -> toggleGroupMode());
         searchButton.setOnClickListener(view -> searchUsers());
+        showRecentButton.setOnClickListener(view -> showRecentUsers());
+        createGroupButton.setOnClickListener(view -> createGroup());
         phoneInput.setOnEditorActionListener((textView, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                 searchUsers();
@@ -86,8 +122,27 @@ public class UserSearchActivity extends AppCompatActivity {
             }
             return false;
         });
+        groupNameInput.setOnEditorActionListener((textView, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                createGroup();
+                return true;
+            }
+            return false;
+        });
         Button retryButton = findViewById(R.id.search_retry_button);
         retryButton.setOnClickListener(view -> searchUsers());
+    }
+
+    private void toggleGroupMode() {
+        phoneInputLayout.setError(null);
+        groupNameLayout.setError(null);
+        phoneInput.setText("");
+        groupNameInput.setText("");
+        if (Boolean.TRUE.equals(viewModel.getGroupMode().getValue())) {
+            viewModel.exitGroupMode();
+        } else {
+            viewModel.enterGroupMode();
+        }
     }
 
     private void searchUsers() {
@@ -102,42 +157,123 @@ public class UserSearchActivity extends AppCompatActivity {
         viewModel.searchUsers(phonePrefix);
     }
 
-    private void openDirectConversation(UserDto user) {
-        viewModel.openDirectConversation(user);
+    private void showRecentUsers() {
+        phoneInput.setText("");
+        phoneInputLayout.setError(null);
+        viewModel.showRecentUsers();
+    }
+
+    private void onUserSelected(UserDto user) {
+        if (Boolean.TRUE.equals(viewModel.getGroupMode().getValue())) {
+            viewModel.toggleSelectedUser(user);
+        } else {
+            viewModel.openDirectConversation(user);
+        }
+    }
+
+    private void createGroup() {
+        groupNameLayout.setError(null);
+        String groupName = groupNameInput.getText().toString().trim();
+        if (groupName.isEmpty()) {
+            groupNameLayout.setError(getString(R.string.group_name_required));
+            return;
+        }
+        viewModel.createGroup(groupName);
     }
 
     private void openChat(UserSearchViewModel.OpenConversation result) {
-        Intent intent = new Intent(
-                this,
-                ChatActivity.class
-        );
+        Intent intent = new Intent(this, ChatActivity.class);
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_ID, result.conversationId);
+        intent.putExtra(ChatActivity.EXTRA_CONVERSATION_TYPE, result.type);
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_TITLE, result.title);
         startActivity(intent);
         finish();
     }
 
     private void renderState() {
+        boolean groupMode = Boolean.TRUE.equals(viewModel.getGroupMode().getValue());
         boolean searching = Boolean.TRUE.equals(viewModel.getSearching().getValue());
+        boolean loadingRecent = Boolean.TRUE.equals(
+                viewModel.getLoadingRecentUsers().getValue()
+        );
         boolean creating = Boolean.TRUE.equals(
                 viewModel.getCreatingConversation().getValue()
         );
-        Throwable error = viewModel.getSearchError().getValue();
-        List<UserDto> users = viewModel.getUsers().getValue();
-        boolean hasResults = users != null && !users.isEmpty();
-        boolean hasSearched = users != null;
+        boolean loading = searching || loadingRecent || creating;
+        Throwable searchError = viewModel.getSearchError().getValue();
+        Throwable recentError = viewModel.getRecentUsersError().getValue();
+        List<UserDto> searchResults = viewModel.getUsers().getValue();
+        boolean showingRecent = groupMode && searchResults == null && searchError == null;
+        List<UserDto> displayedUsers = showingRecent
+                ? viewModel.getRecentUsers().getValue()
+                : searchResults;
+        if (displayedUsers == null) {
+            displayedUsers = Collections.emptyList();
+        }
 
-        searchProgress.setVisibility(searching || creating ? View.VISIBLE : View.GONE);
+        List<UserDto> selectedUsers = viewModel.getSelectedUsers().getValue();
+        if (selectedUsers == null) {
+            selectedUsers = Collections.emptyList();
+        }
+        Set<String> selectedIds = new HashSet<>();
+        List<String> selectedNames = new ArrayList<>();
+        for (UserDto user : selectedUsers) {
+            if (user.id != null) {
+                selectedIds.add(user.id);
+            }
+            selectedNames.add(user.displayName);
+        }
+
+        title.setText(groupMode ? R.string.create_group : R.string.search_users_title);
+        groupModeButton.setText(groupMode ? R.string.cancel : R.string.create_group);
+        groupModeButton.setEnabled(!creating);
+        groupNameLayout.setVisibility(groupMode ? View.VISIBLE : View.GONE);
+        selectedSummary.setVisibility(groupMode ? View.VISIBLE : View.GONE);
+        if (selectedUsers.isEmpty()) {
+            selectedSummary.setText(R.string.group_selection_prompt);
+        } else {
+            selectedSummary.setText(getString(
+                    R.string.group_selected_summary,
+                    selectedUsers.size(),
+                    TextUtils.join(", ", selectedNames)
+            ));
+        }
+        phoneInstruction.setVisibility(View.VISIBLE);
+        recentLabel.setVisibility(groupMode && showingRecent ? View.VISIBLE : View.GONE);
+        showRecentButton.setVisibility(
+                groupMode && !showingRecent ? View.VISIBLE : View.GONE
+        );
+        createGroupButton.setVisibility(groupMode ? View.VISIBLE : View.GONE);
+        createGroupButton.setEnabled(groupMode && !creating && !selectedUsers.isEmpty());
+        searchProgress.setVisibility(loading ? View.VISIBLE : View.GONE);
         searchButton.setEnabled(!searching && !creating);
-        usersList.setVisibility(!searching && error == null && hasResults
+
+        userAdapter.setUsers(displayedUsers);
+        userAdapter.setSelectionMode(groupMode, selectedIds);
+
+        boolean hasDisplayedUsers = !displayedUsers.isEmpty();
+        usersList.setVisibility(!loading && searchError == null && hasDisplayedUsers
                 ? View.VISIBLE
                 : View.GONE);
-        errorPanel.setVisibility(!searching && error != null ? View.VISIBLE : View.GONE);
-        emptyState.setVisibility(
-                !searching && error == null && hasSearched && !hasResults
-                        ? View.VISIBLE
-                        : View.GONE
-        );
+        errorPanel.setVisibility(!loading && searchError != null
+                ? View.VISIBLE
+                : View.GONE);
+
+        boolean hasSearchResults = searchResults != null;
+        boolean showEmptyState = !loading
+                && searchError == null
+                && !hasDisplayedUsers
+                && (groupMode ? showingRecent || hasSearchResults : hasSearchResults);
+        emptyState.setVisibility(showEmptyState ? View.VISIBLE : View.GONE);
+        if (showEmptyState) {
+            if (groupMode && showingRecent) {
+                emptyState.setText(recentError == null
+                        ? R.string.group_no_recent_people
+                        : R.string.group_recent_load_error);
+            } else {
+                emptyState.setText(R.string.search_no_users);
+            }
+        }
     }
 
     private void showRequestError(Throwable error) {
@@ -147,7 +283,13 @@ public class UserSearchActivity extends AppCompatActivity {
                 && ((HttpException) error).code() == 401) {
             Toast.makeText(this, R.string.session_expired, Toast.LENGTH_LONG).show();
         } else {
-            Toast.makeText(this, R.string.user_search_action_error, Toast.LENGTH_LONG).show();
+            Toast.makeText(
+                    this,
+                    Boolean.TRUE.equals(viewModel.getGroupMode().getValue())
+                            ? R.string.group_create_error
+                            : R.string.user_search_action_error,
+                    Toast.LENGTH_LONG
+            ).show();
         }
     }
 }

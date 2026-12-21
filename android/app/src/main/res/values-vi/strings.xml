@@ -17,6 +17,7 @@
     <string name="retry">Thử lại</string>
     <string name="conversation_direct">Trò chuyện riêng</string>
     <string name="conversation_untitled_group">Trò chuyện nhóm</string>
+    <string name="group_title_format">Nhóm: %1$s</string>
     <string name="conversation_no_messages">Chưa có tin nhắn.</string>
     <string name="message_image_preview">Ảnh</string>
     <string name="message_audio_preview">Tin nhắn thoại</string>
@@ -44,6 +45,18 @@
     <string name="search_no_users">Không tìm thấy người dùng với đầu số này.</string>
     <string name="user_search_error">Không thể tìm người dùng. Hãy kiểm tra mạng rồi thử lại.</string>
     <string name="user_search_action_error">Không thể mở cuộc trò chuyện. Vui lòng thử lại.</string>
+    <string name="create_group">Tạo nhóm</string>
+    <string name="group_name_hint">Tên nhóm</string>
+    <string name="group_selected_summary">Đã chọn %1$d người: %2$s</string>
+    <string name="group_selection_prompt">Chọn ít nhất một người để thêm vào nhóm.</string>
+    <string name="group_recent_people">Những người bạn từng trò chuyện</string>
+    <string name="group_show_recent">Xem người đã trò chuyện</string>
+    <string name="group_create">Tạo nhóm</string>
+    <string name="group_no_recent_people">Chưa có cuộc trò chuyện gần đây. Hãy tìm số điện thoại để thêm người.</string>
+    <string name="group_recent_load_error">Không thể tải người đã trò chuyện. Bạn vẫn có thể tìm bằng số điện thoại.</string>
+    <string name="group_name_required">Vui lòng nhập tên nhóm.</string>
+    <string name="group_create_error">Không thể tạo nhóm. Vui lòng thử lại.</string>
+    <string name="cancel">Hủy</string>
     <string name="register">Đăng ký</string>
     <string name="phone_number">Số điện thoại</string>
     <string name="password">Mật khẩu</string>

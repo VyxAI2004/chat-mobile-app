@@ -17,6 +17,7 @@
     <string name="retry">Retry</string>
     <string name="conversation_direct">Direct conversation</string>
     <string name="conversation_untitled_group">Group conversation</string>
+    <string name="group_title_format">Group: %1$s</string>
     <string name="conversation_no_messages">No messages yet.</string>
     <string name="message_image_preview">Photo</string>
     <string name="message_audio_preview">Audio message</string>
@@ -44,6 +45,18 @@
     <string name="search_no_users">No users found for this phone prefix.</string>
     <string name="user_search_error">Could not search users. Check your connection and try again.</string>
     <string name="user_search_action_error">Could not start the conversation. Please try again.</string>
+    <string name="create_group">Create group</string>
+    <string name="group_name_hint">Group name</string>
+    <string name="group_selected_summary">%1$d selected: %2$s</string>
+    <string name="group_selection_prompt">Select at least one person to add to the group.</string>
+    <string name="group_recent_people">People you’ve chatted with</string>
+    <string name="group_show_recent">Show recent people</string>
+    <string name="group_create">Create group</string>
+    <string name="group_no_recent_people">No recent conversations yet. Search by phone to add people.</string>
+    <string name="group_recent_load_error">Could not load recent people. Search by phone instead.</string>
+    <string name="group_name_required">Enter a group name.</string>
+    <string name="group_create_error">Could not create the group. Please try again.</string>
+    <string name="cancel">Cancel</string>
     <string name="register">Register</string>
     <string name="phone_number">Phone Number</string>
     <string name="password">Password</string>

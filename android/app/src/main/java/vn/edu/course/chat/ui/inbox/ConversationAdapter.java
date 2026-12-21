@@ -73,10 +73,11 @@ public final class ConversationAdapter
         }
 
         void bind(ConversationListItemDto conversation) {
-            title.setText(ConversationTitle.getTitle(
+            title.setText(ConversationTitle.getDisplayTitle(
                     conversation,
                     itemView.getContext().getString(R.string.conversation_direct),
-                    itemView.getContext().getString(R.string.conversation_untitled_group)
+                    itemView.getContext().getString(R.string.conversation_untitled_group),
+                    itemView.getContext().getString(R.string.group_title_format)
             ));
 
             preview.setText(getPreview(conversation.lastMessage));
