@@ -19,6 +19,7 @@ import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.ui.SystemBarInsets;
 import vn.edu.course.chat.ui.chat.ChatActivity;
+import vn.edu.course.chat.ui.profile.UserProfileActivity;
 
 public class MainActivity extends AppCompatActivity {
     private InboxViewModel inboxViewModel;
@@ -47,6 +48,9 @@ public class MainActivity extends AppCompatActivity {
         retryButton.setOnClickListener(view -> inboxViewModel.loadConversations());
         findViewById(R.id.new_chat_button).setOnClickListener(view ->
                 startActivity(new Intent(this, UserSearchActivity.class))
+        );
+        findViewById(R.id.profile_button).setOnClickListener(view ->
+                startActivity(new Intent(this, UserProfileActivity.class))
         );
 
         inboxViewModel = new ViewModelProvider(this).get(InboxViewModel.class);

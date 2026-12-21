@@ -5,6 +5,7 @@ import java.util.List;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
+import retrofit2.http.PATCH;
 import retrofit2.http.POST;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
@@ -15,6 +16,7 @@ import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
 import vn.edu.course.chat.data.remote.dto.LoginRequestDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.data.remote.dto.UpdateUserProfileRequestDto;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 
 public interface ApiService {
@@ -49,4 +51,7 @@ public interface ApiService {
 
     @GET("api/users/me")
     Call<UserDto> getCurrentUser();
+
+    @PATCH("api/users/me")
+    Call<UserDto> updateCurrentUser(@Body UpdateUserProfileRequestDto request);
 }

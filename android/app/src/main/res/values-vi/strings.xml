@@ -50,6 +50,15 @@
     <string name="conversations">Trò chuyện</string>
     <string name="contacts">Danh bạ</string>
     <string name="profile">Hồ sơ cá nhân</string>
+    <string name="profile_display_name">Tên hiển thị</string>
+    <string name="profile_status">Trạng thái</string>
+    <string name="profile_status_hint">Bạn đang nghĩ gì?</string>
+    <string name="profile_phone">Số điện thoại</string>
+    <string name="profile_save">Lưu thay đổi</string>
+    <string name="profile_name_required">Vui lòng nhập tên hiển thị.</string>
+    <string name="profile_load_error">Không thể tải hồ sơ.</string>
+    <string name="profile_update_error">Không thể lưu hồ sơ. Vui lòng thử lại.</string>
+    <string name="profile_saved">Đã cập nhật hồ sơ.</string>
     <string name="send">Gửi</string>
     <string name="type_message">Nhập tin nhắn...</string>
 </resources>

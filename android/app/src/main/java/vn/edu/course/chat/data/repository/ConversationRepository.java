@@ -13,6 +13,7 @@ import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
 import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.data.remote.dto.UpdateUserProfileRequestDto;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 
 public final class ConversationRepository {
@@ -144,6 +145,39 @@ public final class ConversationRepository {
                 if (user == null || user.id == null || user.id.trim().isEmpty()) {
                     callback.onError(
                             new IllegalStateException("Current user response is incomplete.")
+                    );
+                    return;
+                }
+                callback.onSuccess(user);
+            }
+
+            @Override
+            public void onFailure(Call<UserDto> call, Throwable error) {
+                callback.onError(error);
+            }
+        });
+    }
+
+    public void updateCurrentUser(
+            String displayName,
+            String statusText,
+            UserCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        UpdateUserProfileRequestDto request =
+                new UpdateUserProfileRequestDto(displayName, statusText);
+        apiService.updateCurrentUser(request).enqueue(new Callback<UserDto>() {
+            @Override
+            public void onResponse(Call<UserDto> call, Response<UserDto> response) {
+                if (!response.isSuccessful()) {
+                    callback.onError(new HttpException(response));
+                    return;
+                }
+
+                UserDto user = response.body();
+                if (user == null || user.id == null || user.id.trim().isEmpty()) {
+                    callback.onError(
+                            new IllegalStateException("Updated user response is incomplete.")
                     );
                     return;
                 }
