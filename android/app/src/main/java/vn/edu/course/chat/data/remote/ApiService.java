@@ -6,9 +6,14 @@ import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.GET;
 import retrofit2.http.POST;
+import retrofit2.http.Path;
+import retrofit2.http.Query;
 import vn.edu.course.chat.data.remote.dto.AuthResponseDto;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
+import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
 import vn.edu.course.chat.data.remote.dto.LoginRequestDto;
+import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.data.remote.dto.UserDto;
 
 public interface ApiService {
     @POST("api/auth/login")
@@ -16,4 +21,19 @@ public interface ApiService {
 
     @GET("api/conversations")
     Call<List<ConversationListItemDto>> getConversations();
+
+    @GET("api/conversations/{conversationId}/messages")
+    Call<List<MessageDto>> getMessages(
+            @Path("conversationId") String conversationId,
+            @Query("limit") int limit
+    );
+
+    @POST("api/conversations/{conversationId}/messages")
+    Call<MessageDto> sendMessage(
+            @Path("conversationId") String conversationId,
+            @Body CreateMessageRequestDto request
+    );
+
+    @GET("api/users/me")
+    Call<UserDto> getCurrentUser();
 }

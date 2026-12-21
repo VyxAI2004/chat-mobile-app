@@ -1,6 +1,7 @@
 package vn.edu.course.chat.ui.inbox;
 
 import android.os.Bundle;
+import android.content.Intent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.ProgressBar;
@@ -15,6 +16,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.Collections;
 
 import vn.edu.course.chat.R;
+import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
+import vn.edu.course.chat.ui.chat.ChatActivity;
 
 public class MainActivity extends AppCompatActivity {
     private InboxViewModel inboxViewModel;
@@ -34,7 +37,7 @@ public class MainActivity extends AppCompatActivity {
         emptyState = findViewById(R.id.inbox_empty_state);
         errorPanel = findViewById(R.id.inbox_error_panel);
 
-        conversationAdapter = new ConversationAdapter();
+        conversationAdapter = new ConversationAdapter(this::openConversation);
         conversationsList.setLayoutManager(new LinearLayoutManager(this));
         conversationsList.setAdapter(conversationAdapter);
 
@@ -50,7 +53,24 @@ public class MainActivity extends AppCompatActivity {
             renderState();
         });
         inboxViewModel.getError().observe(this, error -> renderState());
-        inboxViewModel.loadConversationsIfNeeded();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        inboxViewModel.loadConversations();
+    }
+
+    private void openConversation(ConversationListItemDto conversation) {
+        Intent intent = new Intent(this, ChatActivity.class);
+        intent.putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversation.id);
+        intent.putExtra(
+                ChatActivity.EXTRA_CONVERSATION_TITLE,
+                "GROUP".equals(conversation.type) && conversation.title != null
+                        ? conversation.title
+                        : getString(R.string.conversation_direct)
+        );
+        startActivity(intent);
     }
 
     private void renderState() {

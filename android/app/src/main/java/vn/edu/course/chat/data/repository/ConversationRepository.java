@@ -9,6 +9,9 @@ import retrofit2.HttpException;
 import retrofit2.Response;
 import vn.edu.course.chat.data.remote.ApiService;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
+import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
+import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.data.remote.dto.UserDto;
 
 public final class ConversationRepository {
     private final ApiService apiService;
@@ -50,8 +53,124 @@ public final class ConversationRepository {
         });
     }
 
+    public void getCurrentUser(UserCallback callback) {
+        Objects.requireNonNull(callback, "callback");
+        apiService.getCurrentUser().enqueue(new Callback<UserDto>() {
+            @Override
+            public void onResponse(Call<UserDto> call, Response<UserDto> response) {
+                if (!response.isSuccessful()) {
+                    callback.onError(new HttpException(response));
+                    return;
+                }
+
+                UserDto user = response.body();
+                if (user == null || user.id == null || user.id.trim().isEmpty()) {
+                    callback.onError(
+                            new IllegalStateException("Current user response is incomplete.")
+                    );
+                    return;
+                }
+                callback.onSuccess(user);
+            }
+
+            @Override
+            public void onFailure(Call<UserDto> call, Throwable error) {
+                callback.onError(error);
+            }
+        });
+    }
+
+    public void getMessages(String conversationId, MessagesCallback callback) {
+        Objects.requireNonNull(callback, "callback");
+        apiService.getMessages(conversationId, 100).enqueue(
+                new Callback<List<MessageDto>>() {
+                    @Override
+                    public void onResponse(
+                            Call<List<MessageDto>> call,
+                            Response<List<MessageDto>> response
+                    ) {
+                        if (!response.isSuccessful()) {
+                            callback.onError(new HttpException(response));
+                            return;
+                        }
+
+                        List<MessageDto> messages = response.body();
+                        if (messages == null) {
+                            callback.onError(
+                                    new IllegalStateException("Message response body is missing.")
+                            );
+                            return;
+                        }
+                        callback.onSuccess(messages);
+                    }
+
+                    @Override
+                    public void onFailure(
+                            Call<List<MessageDto>> call,
+                            Throwable error
+                    ) {
+                        callback.onError(error);
+                    }
+                }
+        );
+    }
+
+    public void sendMessage(
+            String conversationId,
+            String clientId,
+            String text,
+            MessageCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        CreateMessageRequestDto request = new CreateMessageRequestDto(clientId, text);
+        apiService.sendMessage(conversationId, request).enqueue(new Callback<MessageDto>() {
+            @Override
+            public void onResponse(
+                    Call<MessageDto> call,
+                    Response<MessageDto> response
+            ) {
+                if (!response.isSuccessful()) {
+                    callback.onError(new HttpException(response));
+                    return;
+                }
+
+                MessageDto message = response.body();
+                if (message == null || message.id == null || message.senderId == null) {
+                    callback.onError(
+                            new IllegalStateException("Sent message response is incomplete.")
+                    );
+                    return;
+                }
+                callback.onSuccess(message);
+            }
+
+            @Override
+            public void onFailure(Call<MessageDto> call, Throwable error) {
+                callback.onError(error);
+            }
+        });
+    }
+
     public interface ConversationsCallback {
         void onSuccess(List<ConversationListItemDto> conversations);
+
+        void onError(Throwable error);
+    }
+
+    public interface UserCallback {
+        void onSuccess(UserDto user);
+
+        void onError(Throwable error);
+    }
+
+    public interface MessagesCallback {
+        void onSuccess(List<MessageDto> messages);
+
+        void onError(Throwable error);
+    }
+
+    public interface MessageCallback {
+        void onSuccess(MessageDto message);
 
         void onError(Throwable error);
     }

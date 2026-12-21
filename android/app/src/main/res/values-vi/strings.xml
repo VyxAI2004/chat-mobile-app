@@ -23,6 +23,12 @@
     <string name="message_file_preview">Tệp</string>
     <string name="message_location_preview">Vị trí</string>
     <string name="message_unknown_preview">Tin nhắn mới</string>
+    <string name="back">Quay lại</string>
+    <string name="chat_empty_state">Chưa có tin nhắn. Hãy gửi tin nhắn đầu tiên.</string>
+    <string name="chat_load_error">Không thể tải tin nhắn.</string>
+    <string name="chat_request_error">Gửi tin nhắn thất bại. Vui lòng thử lại.</string>
+    <string name="session_expired">Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.</string>
+    <string name="sending">Đang gửi…</string>
     <string name="register">Đăng ký</string>
     <string name="phone_number">Số điện thoại</string>
     <string name="password">Mật khẩu</string>

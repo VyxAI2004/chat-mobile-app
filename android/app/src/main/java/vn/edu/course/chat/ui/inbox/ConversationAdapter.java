@@ -17,7 +17,12 @@ import vn.edu.course.chat.data.remote.dto.MessagePreviewDto;
 
 public final class ConversationAdapter
         extends RecyclerView.Adapter<ConversationAdapter.ConversationViewHolder> {
+    private final OnConversationClickListener clickListener;
     private final List<ConversationListItemDto> conversations = new ArrayList<>();
+
+    public ConversationAdapter(OnConversationClickListener clickListener) {
+        this.clickListener = clickListener;
+    }
 
     @NonNull
     @Override
@@ -35,7 +40,9 @@ public final class ConversationAdapter
             @NonNull ConversationViewHolder holder,
             int position
     ) {
-        holder.bind(conversations.get(position));
+        ConversationListItemDto conversation = conversations.get(position);
+        holder.bind(conversation);
+        holder.itemView.setOnClickListener(view -> clickListener.onConversationClick(conversation));
     }
 
     @Override
@@ -47,6 +54,10 @@ public final class ConversationAdapter
         conversations.clear();
         conversations.addAll(items);
         notifyDataSetChanged();
+    }
+
+    public interface OnConversationClickListener {
+        void onConversationClick(ConversationListItemDto conversation);
     }
 
     static final class ConversationViewHolder extends RecyclerView.ViewHolder {

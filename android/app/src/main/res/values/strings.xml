@@ -23,6 +23,12 @@
     <string name="message_file_preview">File</string>
     <string name="message_location_preview">Location</string>
     <string name="message_unknown_preview">New message</string>
+    <string name="back">Back</string>
+    <string name="chat_empty_state">No messages yet. Send the first message.</string>
+    <string name="chat_load_error">Could not load messages.</string>
+    <string name="chat_request_error">Message request failed. Please try again.</string>
+    <string name="session_expired">Your session expired. Please sign in again.</string>
+    <string name="sending">Sending…</string>
     <string name="register">Register</string>
     <string name="phone_number">Phone Number</string>
     <string name="password">Password</string>
