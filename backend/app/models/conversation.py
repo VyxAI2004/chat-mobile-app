@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import Enum as SAEnum
@@ -9,6 +10,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import AIEntityMixin, Base
 from app.shared.enums import ConversationType
+
+if TYPE_CHECKING:
+    from .conversation_member import ConversationMember
+    from .message import Message
+    from .user import User
 
 
 class Conversation(AIEntityMixin, Base):

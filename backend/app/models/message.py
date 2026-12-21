@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import (
@@ -18,6 +19,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import AIEntityMixin, Base
 from app.shared.enums import MessageType
+
+if TYPE_CHECKING:
+    from .conversation import Conversation
+    from .message_receipt import MessageReceipt
+    from .user import User
 
 
 def _epoch_ms_now() -> int:

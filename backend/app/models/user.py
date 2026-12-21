@@ -1,9 +1,17 @@
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .base import AIEntityMixin, Base
+
+if TYPE_CHECKING:
+    from .conversation import Conversation
+    from .conversation_member import ConversationMember
+    from .message import Message
+    from .message_receipt import MessageReceipt
 
 
 class User(AIEntityMixin, Base):
