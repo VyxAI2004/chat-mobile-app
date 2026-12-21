@@ -17,6 +17,7 @@ import java.util.Collections;
 
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
+import vn.edu.course.chat.ui.SystemBarInsets;
 import vn.edu.course.chat.ui.chat.ChatActivity;
 
 public class MainActivity extends AppCompatActivity {
@@ -31,6 +32,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        SystemBarInsets.applyTopInset(findViewById(R.id.inbox_header));
 
         progressBar = findViewById(R.id.inbox_progress);
         conversationsList = findViewById(R.id.conversations_list);
@@ -43,6 +45,9 @@ public class MainActivity extends AppCompatActivity {
 
         Button retryButton = findViewById(R.id.inbox_retry_button);
         retryButton.setOnClickListener(view -> inboxViewModel.loadConversations());
+        findViewById(R.id.new_chat_button).setOnClickListener(view ->
+                startActivity(new Intent(this, UserSearchActivity.class))
+        );
 
         inboxViewModel = new ViewModelProvider(this).get(InboxViewModel.class);
         inboxViewModel.getLoading().observe(this, loading -> renderState());
@@ -66,9 +71,11 @@ public class MainActivity extends AppCompatActivity {
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversation.id);
         intent.putExtra(
                 ChatActivity.EXTRA_CONVERSATION_TITLE,
-                "GROUP".equals(conversation.type) && conversation.title != null
-                        ? conversation.title
-                        : getString(R.string.conversation_direct)
+                ConversationTitle.getTitle(
+                        conversation,
+                        getString(R.string.conversation_direct),
+                        getString(R.string.conversation_untitled_group)
+                )
         );
         startActivity(intent);
     }

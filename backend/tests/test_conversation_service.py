@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
+from app.repositories.conversation import ConversationSummary
 from app.schemas.dto.conversation import CreateConversationRequest
 from app.schemas.dto.message import MarkReadRequest
 from app.services.conversation import ConversationService
@@ -138,3 +139,48 @@ def test_direct_creation_locks_users_before_checking_for_existing_chat() -> None
     assert created is True
     assert events[0] == ("lock", [current_user_id, peer_user_id])
     assert events[1] == ("find", current_user_id, peer_user_id)
+
+
+def test_list_conversations_includes_direct_peer_details() -> None:
+    current_user_id = uuid4()
+    peer_user_id = uuid4()
+    conversation_id = uuid4()
+    now = datetime.now(timezone.utc)
+    conversation = SimpleNamespace(
+        id=conversation_id,
+        type=ConversationType.DIRECT,
+        title=None,
+        created_by=current_user_id,
+        created_at=now,
+    )
+    peer = SimpleNamespace(
+        id=peer_user_id,
+        display_name="Other User",
+        avatar_url=None,
+    )
+
+    class UnitOfWork:
+        conversations = SimpleNamespace(
+            list_for_user=lambda user_id: [
+                ConversationSummary(
+                    conversation=conversation,
+                    last_message=None,
+                    unread_count=0,
+                    peer_user=peer,
+                )
+            ]
+        )
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+    response = ConversationService(UnitOfWork()).list_conversations(
+        current_user_id
+    )
+
+    assert response[0].peer_user is not None
+    assert response[0].peer_user.id == peer_user_id
+    assert response[0].peer_user.display_name == "Other User"

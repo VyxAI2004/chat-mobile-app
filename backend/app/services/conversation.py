@@ -10,6 +10,7 @@ from app.core.unit_of_work import UnitOfWork
 from app.models.conversation import Conversation
 from app.schemas.dto.conversation import (
     ConversationListItemResponse,
+    ConversationPeerResponse,
     ConversationResponse,
     CreateConversationRequest,
 )
@@ -54,6 +55,10 @@ class ConversationService(
                         summary.last_message
                     )
                 item.unread_count = summary.unread_count
+                if summary.peer_user is not None:
+                    item.peer_user = ConversationPeerResponse.model_validate(
+                        summary.peer_user
+                    )
                 items.append(item)
             return items
 

@@ -1,0 +1,14 @@
+package vn.edu.course.chat.data.remote.dto;
+
+import com.google.gson.annotations.SerializedName;
+
+public class ConversationPeerDto {
+    @SerializedName("id")
+    public String id;
+
+    @SerializedName("display_name")
+    public String displayName;
+
+    @SerializedName("avatar_url")
+    public String avatarUrl;
+}

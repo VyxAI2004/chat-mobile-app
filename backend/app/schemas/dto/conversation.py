@@ -58,6 +58,15 @@ class ConversationResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class ConversationPeerResponse(BaseModel):
+    id: UUID
+    display_name: str
+    avatar_url: str | None = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class ConversationListItemResponse(ConversationResponse):
     last_message: MessageResponse | None = None
     unread_count: int = 0
+    peer_user: ConversationPeerResponse | None = None

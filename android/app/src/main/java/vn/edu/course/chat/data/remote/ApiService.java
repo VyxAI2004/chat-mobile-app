@@ -10,6 +10,8 @@ import retrofit2.http.Path;
 import retrofit2.http.Query;
 import vn.edu.course.chat.data.remote.dto.AuthResponseDto;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
+import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
+import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
 import vn.edu.course.chat.data.remote.dto.LoginRequestDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
@@ -21,6 +23,17 @@ public interface ApiService {
 
     @GET("api/conversations")
     Call<List<ConversationListItemDto>> getConversations();
+
+    @GET("api/users/search")
+    Call<List<UserDto>> searchUsers(
+            @Query("phone") String phone,
+            @Query("limit") int limit
+    );
+
+    @POST("api/conversations")
+    Call<ConversationResponseDto> createDirectConversation(
+            @Body CreateDirectConversationRequestDto request
+    );
 
     @GET("api/conversations/{conversationId}/messages")
     Call<List<MessageDto>> getMessages(

@@ -73,14 +73,11 @@ public final class ConversationAdapter
         }
 
         void bind(ConversationListItemDto conversation) {
-            boolean isGroup = "GROUP".equals(conversation.type);
-            if (isGroup && conversation.title != null && !conversation.title.trim().isEmpty()) {
-                title.setText(conversation.title);
-            } else {
-                title.setText(isGroup
-                        ? R.string.conversation_untitled_group
-                        : R.string.conversation_direct);
-            }
+            title.setText(ConversationTitle.getTitle(
+                    conversation,
+                    itemView.getContext().getString(R.string.conversation_direct),
+                    itemView.getContext().getString(R.string.conversation_untitled_group)
+            ));
 
             preview.setText(getPreview(conversation.lastMessage));
             if (conversation.unreadCount > 0) {

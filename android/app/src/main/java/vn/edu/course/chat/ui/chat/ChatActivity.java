@@ -21,6 +21,7 @@ import java.util.Collections;
 import retrofit2.HttpException;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.ChatWebSocketClient;
+import vn.edu.course.chat.ui.SystemBarInsets;
 
 public class ChatActivity extends AppCompatActivity {
     public static final String EXTRA_CONVERSATION_ID = "conversation_id";
@@ -40,6 +41,7 @@ public class ChatActivity extends AppCompatActivity {
     protected void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_chat);
+        SystemBarInsets.applyTopInset(findViewById(R.id.chat_header));
 
         String conversationId = getIntent().getStringExtra(EXTRA_CONVERSATION_ID);
         if (conversationId == null || conversationId.trim().isEmpty()) {

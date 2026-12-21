@@ -23,4 +23,7 @@ public class ConversationListItemDto {
 
     @SerializedName("unread_count")
     public int unreadCount;
+
+    @SerializedName("peer_user")
+    public ConversationPeerDto peerUser;
 }

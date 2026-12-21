@@ -9,11 +9,14 @@ import retrofit2.HttpException;
 import retrofit2.Response;
 import vn.edu.course.chat.data.remote.ApiService;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
+import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
+import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 
 public final class ConversationRepository {
+    private static final int USER_SEARCH_LIMIT = 20;
     private final ApiService apiService;
 
     public ConversationRepository(ApiService apiService) {
@@ -51,6 +54,80 @@ public final class ConversationRepository {
                 callback.onError(error);
             }
         });
+    }
+
+    public void searchUsers(String phonePrefix, UserSearchCallback callback) {
+        Objects.requireNonNull(callback, "callback");
+        apiService.searchUsers(phonePrefix, USER_SEARCH_LIMIT)
+                .enqueue(new Callback<List<UserDto>>() {
+                    @Override
+                    public void onResponse(
+                            Call<List<UserDto>> call,
+                            Response<List<UserDto>> response
+                    ) {
+                        if (!response.isSuccessful()) {
+                            callback.onError(new HttpException(response));
+                            return;
+                        }
+
+                        List<UserDto> users = response.body();
+                        if (users == null) {
+                            callback.onError(
+                                    new IllegalStateException("User search response is missing.")
+                            );
+                            return;
+                        }
+                        callback.onSuccess(users);
+                    }
+
+                    @Override
+                    public void onFailure(Call<List<UserDto>> call, Throwable error) {
+                        callback.onError(error);
+                    }
+                });
+    }
+
+    public void createDirectConversation(
+            String peerUserId,
+            DirectConversationCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        CreateDirectConversationRequestDto request =
+                new CreateDirectConversationRequestDto(peerUserId);
+        apiService.createDirectConversation(request)
+                .enqueue(new Callback<ConversationResponseDto>() {
+                    @Override
+                    public void onResponse(
+                            Call<ConversationResponseDto> call,
+                            Response<ConversationResponseDto> response
+                    ) {
+                        if (!response.isSuccessful()) {
+                            callback.onError(new HttpException(response));
+                            return;
+                        }
+
+                        ConversationResponseDto conversation = response.body();
+                        if (conversation == null
+                                || conversation.id == null
+                                || conversation.id.trim().isEmpty()) {
+                            callback.onError(
+                                    new IllegalStateException(
+                                            "Conversation response is incomplete."
+                                    )
+                            );
+                            return;
+                        }
+                        callback.onSuccess(conversation);
+                    }
+
+                    @Override
+                    public void onFailure(
+                            Call<ConversationResponseDto> call,
+                            Throwable error
+                    ) {
+                        callback.onError(error);
+                    }
+                });
     }
 
     public void getCurrentUser(UserCallback callback) {
@@ -159,6 +236,18 @@ public final class ConversationRepository {
 
     public interface UserCallback {
         void onSuccess(UserDto user);
+
+        void onError(Throwable error);
+    }
+
+    public interface UserSearchCallback {
+        void onSuccess(List<UserDto> users);
+
+        void onError(Throwable error);
+    }
+
+    public interface DirectConversationCallback {
+        void onSuccess(ConversationResponseDto conversation);
 
         void onError(Throwable error);
     }

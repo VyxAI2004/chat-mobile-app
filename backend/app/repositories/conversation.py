@@ -10,6 +10,7 @@ from app.models.conversation import Conversation
 from app.models.conversation_member import ConversationMember
 from app.models.message import Message
 from app.models.message_receipt import MessageReceipt
+from app.models.user import User
 from app.schemas.dto.conversation import CreateConversationRequest
 from app.shared.enums import ConversationType
 
@@ -21,6 +22,7 @@ class ConversationSummary:
     conversation: Conversation
     last_message: Message | None
     unread_count: int
+    peer_user: User | None
 
 
 class ConversationRepository(
@@ -75,11 +77,13 @@ class ConversationRepository(
         conversation_ids = [conversation.id for conversation in conversations]
         last_by_conversation = self._latest_messages(conversation_ids)
         unread_by_conversation = self._unread_counts(conversation_ids, user_id)
+        peer_by_conversation = self._direct_peers(conversation_ids, user_id)
         summaries = [
             ConversationSummary(
                 conversation=conversation,
                 last_message=last_by_conversation.get(conversation.id),
                 unread_count=unread_by_conversation.get(conversation.id, 0),
+                peer_user=peer_by_conversation.get(conversation.id),
             )
             for conversation in conversations
         ]
@@ -96,6 +100,27 @@ class ConversationRepository(
             .where(ConversationMember.user_id == user_id)
         )
         return list(self.db.execute(stmt).scalars().all())
+
+    def _direct_peers(
+        self, conversation_ids: list[UUID], user_id: UUID
+    ) -> dict[UUID, User]:
+        stmt = (
+            select(ConversationMember.conversation_id, User)
+            .join(
+                Conversation,
+                Conversation.id == ConversationMember.conversation_id,
+            )
+            .join(User, User.id == ConversationMember.user_id)
+            .where(
+                Conversation.id.in_(conversation_ids),
+                Conversation.type == ConversationType.DIRECT,
+                ConversationMember.user_id != user_id,
+            )
+        )
+        return {
+            conversation_id: user
+            for conversation_id, user in self.db.execute(stmt).all()
+        }
 
     def _latest_messages(
         self, conversation_ids: list[UUID]

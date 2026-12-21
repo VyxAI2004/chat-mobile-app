@@ -1,0 +1,74 @@
+package vn.edu.course.chat.ui.inbox;
+
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.RecyclerView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import vn.edu.course.chat.R;
+import vn.edu.course.chat.data.remote.dto.UserDto;
+
+public final class UserSearchAdapter
+        extends RecyclerView.Adapter<UserSearchAdapter.UserViewHolder> {
+    private final OnUserClickListener clickListener;
+    private final List<UserDto> users = new ArrayList<>();
+
+    public UserSearchAdapter(OnUserClickListener clickListener) {
+        this.clickListener = clickListener;
+    }
+
+    @NonNull
+    @Override
+    public UserViewHolder onCreateViewHolder(
+            @NonNull ViewGroup parent,
+            int viewType
+    ) {
+        View itemView = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.item_user_search, parent, false);
+        return new UserViewHolder(itemView);
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull UserViewHolder holder, int position) {
+        UserDto user = users.get(position);
+        holder.bind(user);
+        holder.itemView.setOnClickListener(view -> clickListener.onUserClick(user));
+    }
+
+    @Override
+    public int getItemCount() {
+        return users.size();
+    }
+
+    public void setUsers(List<UserDto> results) {
+        users.clear();
+        users.addAll(results);
+        notifyDataSetChanged();
+    }
+
+    public interface OnUserClickListener {
+        void onUserClick(UserDto user);
+    }
+
+    static final class UserViewHolder extends RecyclerView.ViewHolder {
+        private final TextView displayName;
+        private final TextView phone;
+
+        UserViewHolder(@NonNull View itemView) {
+            super(itemView);
+            displayName = itemView.findViewById(R.id.user_display_name);
+            phone = itemView.findViewById(R.id.user_phone);
+        }
+
+        void bind(UserDto user) {
+            displayName.setText(user.displayName);
+            phone.setText(user.phone);
+        }
+    }
+}
