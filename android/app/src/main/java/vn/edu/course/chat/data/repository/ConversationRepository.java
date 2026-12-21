@@ -11,6 +11,7 @@ import vn.edu.course.chat.data.remote.ApiService;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
 import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
+import vn.edu.course.chat.data.remote.dto.CreateGroupConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.data.remote.dto.UpdateUserProfileRequestDto;
@@ -90,7 +91,7 @@ public final class ConversationRepository {
 
     public void createDirectConversation(
             String peerUserId,
-            DirectConversationCallback callback
+            ConversationCallback callback
     ) {
         Objects.requireNonNull(callback, "callback");
         CreateDirectConversationRequestDto request =
@@ -226,6 +227,50 @@ public final class ConversationRepository {
         );
     }
 
+    public void createGroupConversation(
+            String title,
+            List<String> memberIds,
+            ConversationCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        CreateGroupConversationRequestDto request =
+                new CreateGroupConversationRequestDto(title, memberIds);
+        apiService.createGroupConversation(request)
+                .enqueue(new Callback<ConversationResponseDto>() {
+                    @Override
+                    public void onResponse(
+                            Call<ConversationResponseDto> call,
+                            Response<ConversationResponseDto> response
+                    ) {
+                        if (!response.isSuccessful()) {
+                            callback.onError(new HttpException(response));
+                            return;
+                        }
+
+                        ConversationResponseDto conversation = response.body();
+                        if (conversation == null
+                                || conversation.id == null
+                                || conversation.id.trim().isEmpty()) {
+                            callback.onError(
+                                    new IllegalStateException(
+                                            "Conversation response is incomplete."
+                                    )
+                            );
+                            return;
+                        }
+                        callback.onSuccess(conversation);
+                    }
+
+                    @Override
+                    public void onFailure(
+                            Call<ConversationResponseDto> call,
+                            Throwable error
+                    ) {
+                        callback.onError(error);
+                    }
+                });
+    }
+
     public void sendMessage(
             String conversationId,
             String clientId,
@@ -280,7 +325,7 @@ public final class ConversationRepository {
         void onError(Throwable error);
     }
 
-    public interface DirectConversationCallback {
+    public interface ConversationCallback {
         void onSuccess(ConversationResponseDto conversation);
 
         void onError(Throwable error);

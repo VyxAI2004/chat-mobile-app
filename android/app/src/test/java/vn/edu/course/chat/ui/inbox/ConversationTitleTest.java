@@ -58,4 +58,21 @@ public class ConversationTitleTest {
                 ConversationTitle.getTitle(conversation, "Direct conversation", "Group")
         );
     }
+
+    @Test
+    public void groupConversationDisplaysGroupPrefix() {
+        ConversationListItemDto conversation = new ConversationListItemDto();
+        conversation.type = "GROUP";
+        conversation.title = "Project";
+
+        assertEquals(
+                "Group: Project",
+                ConversationTitle.getDisplayTitle(
+                        conversation,
+                        "Direct conversation",
+                        "Group conversation",
+                        "Group: %1$s"
+                )
+        );
+    }
 }

@@ -73,6 +73,7 @@ public class MainActivity extends AppCompatActivity {
     private void openConversation(ConversationListItemDto conversation) {
         Intent intent = new Intent(this, ChatActivity.class);
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversation.id);
+        intent.putExtra(ChatActivity.EXTRA_CONVERSATION_TYPE, conversation.type);
         intent.putExtra(
                 ChatActivity.EXTRA_CONVERSATION_TITLE,
                 ConversationTitle.getTitle(

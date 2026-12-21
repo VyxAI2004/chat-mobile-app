@@ -13,6 +13,7 @@ import vn.edu.course.chat.data.remote.dto.AuthResponseDto;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
 import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
+import vn.edu.course.chat.data.remote.dto.CreateGroupConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateMessageRequestDto;
 import vn.edu.course.chat.data.remote.dto.LoginRequestDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
@@ -35,6 +36,11 @@ public interface ApiService {
     @POST("api/conversations")
     Call<ConversationResponseDto> createDirectConversation(
             @Body CreateDirectConversationRequestDto request
+    );
+
+    @POST("api/conversations")
+    Call<ConversationResponseDto> createGroupConversation(
+            @Body CreateGroupConversationRequestDto request
     );
 
     @GET("api/conversations/{conversationId}/messages")

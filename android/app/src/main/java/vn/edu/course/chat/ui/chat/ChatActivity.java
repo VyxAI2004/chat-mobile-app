@@ -26,6 +26,7 @@ import vn.edu.course.chat.ui.SystemBarInsets;
 public class ChatActivity extends AppCompatActivity {
     public static final String EXTRA_CONVERSATION_ID = "conversation_id";
     public static final String EXTRA_CONVERSATION_TITLE = "conversation_title";
+    public static final String EXTRA_CONVERSATION_TYPE = "conversation_type";
 
     private ChatViewModel chatViewModel;
     private MessageAdapter messageAdapter;
@@ -51,9 +52,21 @@ public class ChatActivity extends AppCompatActivity {
 
         TextView title = findViewById(R.id.chat_title);
         String conversationTitle = getIntent().getStringExtra(EXTRA_CONVERSATION_TITLE);
-        title.setText(conversationTitle == null || conversationTitle.trim().isEmpty()
-                ? getString(R.string.conversation_direct)
-                : conversationTitle);
+        boolean isGroup = "GROUP".equals(
+                getIntent().getStringExtra(EXTRA_CONVERSATION_TYPE)
+        );
+        if (conversationTitle == null || conversationTitle.trim().isEmpty()) {
+            title.setText(isGroup
+                    ? R.string.conversation_untitled_group
+                    : R.string.conversation_direct);
+        } else if (isGroup) {
+            title.setText(getString(
+                    R.string.group_title_format,
+                    conversationTitle.trim()
+            ));
+        } else {
+            title.setText(conversationTitle);
+        }
 
         findViewById(R.id.chat_back_button).setOnClickListener(view -> finish());
         progressBar = findViewById(R.id.chat_progress);

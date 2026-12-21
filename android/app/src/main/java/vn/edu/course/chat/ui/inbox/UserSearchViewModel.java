@@ -7,21 +7,36 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import vn.edu.course.chat.ChatApp;
+import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
+import vn.edu.course.chat.data.remote.dto.ConversationPeerDto;
 import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 import vn.edu.course.chat.data.repository.ConversationRepository;
 
 public class UserSearchViewModel extends AndroidViewModel {
     private final ConversationRepository conversationRepository;
+    private final MutableLiveData<Boolean> groupMode = new MutableLiveData<>(false);
     private final MutableLiveData<Boolean> searching = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> loadingRecentUsers = new MutableLiveData<>(false);
     private final MutableLiveData<Boolean> creatingConversation = new MutableLiveData<>(false);
     private final MutableLiveData<List<UserDto>> users = new MutableLiveData<>();
+    private final MutableLiveData<List<UserDto>> recentUsers =
+            new MutableLiveData<>(Collections.emptyList());
+    private final MutableLiveData<List<UserDto>> selectedUsers =
+            new MutableLiveData<>(Collections.emptyList());
     private final MutableLiveData<Throwable> searchError = new MutableLiveData<>();
+    private final MutableLiveData<Throwable> recentUsersError = new MutableLiveData<>();
     private final MutableLiveData<Throwable> createError = new MutableLiveData<>();
     private final MutableLiveData<OpenConversation> openConversation = new MutableLiveData<>();
+    private final Map<String, UserDto> selectedUsersById = new LinkedHashMap<>();
+    private long searchRequestGeneration;
 
     public UserSearchViewModel(@NonNull Application application) {
         super(application);
@@ -32,6 +47,14 @@ public class UserSearchViewModel extends AndroidViewModel {
         return searching;
     }
 
+    public LiveData<Boolean> getGroupMode() {
+        return groupMode;
+    }
+
+    public LiveData<Boolean> getLoadingRecentUsers() {
+        return loadingRecentUsers;
+    }
+
     public LiveData<Boolean> getCreatingConversation() {
         return creatingConversation;
     }
@@ -40,8 +63,20 @@ public class UserSearchViewModel extends AndroidViewModel {
         return users;
     }
 
+    public LiveData<List<UserDto>> getRecentUsers() {
+        return recentUsers;
+    }
+
+    public LiveData<List<UserDto>> getSelectedUsers() {
+        return selectedUsers;
+    }
+
     public LiveData<Throwable> getSearchError() {
         return searchError;
+    }
+
+    public LiveData<Throwable> getRecentUsersError() {
+        return recentUsersError;
     }
 
     public LiveData<Throwable> getCreateError() {
@@ -53,6 +88,7 @@ public class UserSearchViewModel extends AndroidViewModel {
     }
 
     public void searchUsers(String phonePrefix) {
+        long requestGeneration = ++searchRequestGeneration;
         searching.setValue(true);
         searchError.setValue(null);
         users.setValue(null);
@@ -62,17 +98,56 @@ public class UserSearchViewModel extends AndroidViewModel {
                 new ConversationRepository.UserSearchCallback() {
                     @Override
                     public void onSuccess(List<UserDto> result) {
+                        if (requestGeneration != searchRequestGeneration) {
+                            return;
+                        }
                         searching.postValue(false);
                         users.postValue(result);
                     }
 
                     @Override
                     public void onError(Throwable error) {
+                        if (requestGeneration != searchRequestGeneration) {
+                            return;
+                        }
                         searching.postValue(false);
                         searchError.postValue(error);
                     }
                 }
         );
+    }
+
+    public void enterGroupMode() {
+        groupMode.setValue(true);
+        createError.setValue(null);
+        clearSearchResults();
+        selectedUsersById.clear();
+        publishSelectedUsers();
+        loadRecentUsers();
+    }
+
+    public void exitGroupMode() {
+        groupMode.setValue(false);
+        createError.setValue(null);
+        selectedUsersById.clear();
+        publishSelectedUsers();
+        clearSearchResults();
+    }
+
+    public void showRecentUsers() {
+        clearSearchResults();
+    }
+
+    public void toggleSelectedUser(UserDto user) {
+        if (user == null || user.id == null || user.id.trim().isEmpty()) {
+            return;
+        }
+        if (selectedUsersById.containsKey(user.id)) {
+            selectedUsersById.remove(user.id);
+        } else {
+            selectedUsersById.put(user.id, user);
+        }
+        publishSelectedUsers();
     }
 
     public void openDirectConversation(UserDto user) {
@@ -84,12 +159,53 @@ public class UserSearchViewModel extends AndroidViewModel {
 
         conversationRepository.createDirectConversation(
                 user.id,
-                new ConversationRepository.DirectConversationCallback() {
+                new ConversationRepository.ConversationCallback() {
                     @Override
                     public void onSuccess(ConversationResponseDto conversation) {
                         creatingConversation.postValue(false);
                         openConversation.postValue(
-                                new OpenConversation(conversation.id, user.displayName)
+                                new OpenConversation(
+                                        conversation.id,
+                                        user.displayName,
+                                        "DIRECT"
+                                )
+                        );
+                    }
+
+                    @Override
+                    public void onError(Throwable error) {
+                        creatingConversation.postValue(false);
+                        createError.postValue(error);
+                    }
+                }
+        );
+    }
+
+    public void createGroup(String title) {
+        if (Boolean.TRUE.equals(creatingConversation.getValue())
+                || selectedUsersById.isEmpty()) {
+            return;
+        }
+        creatingConversation.setValue(true);
+        createError.setValue(null);
+
+        conversationRepository.createGroupConversation(
+                title,
+                new ArrayList<>(selectedUsersById.keySet()),
+                new ConversationRepository.ConversationCallback() {
+                    @Override
+                    public void onSuccess(ConversationResponseDto conversation) {
+                        creatingConversation.postValue(false);
+                        String conversationTitle = conversation.title;
+                        if (conversationTitle == null || conversationTitle.trim().isEmpty()) {
+                            conversationTitle = title;
+                        }
+                        openConversation.postValue(
+                                new OpenConversation(
+                                        conversation.id,
+                                        conversationTitle,
+                                        "GROUP"
+                                )
                         );
                     }
 
@@ -106,13 +222,67 @@ public class UserSearchViewModel extends AndroidViewModel {
         openConversation.setValue(null);
     }
 
+    private void loadRecentUsers() {
+        loadingRecentUsers.setValue(true);
+        recentUsersError.setValue(null);
+        conversationRepository.getConversations(
+                new ConversationRepository.ConversationsCallback() {
+                    @Override
+                    public void onSuccess(List<ConversationListItemDto> conversations) {
+                        Map<String, UserDto> usersById = new LinkedHashMap<>();
+                        for (ConversationListItemDto conversation : conversations) {
+                            if (!"DIRECT".equals(conversation.type)
+                                    || conversation.peerUser == null
+                                    || conversation.peerUser.id == null
+                                    || conversation.peerUser.id.trim().isEmpty()) {
+                                continue;
+                            }
+                            UserDto user = toUser(conversation.peerUser);
+                            if (!usersById.containsKey(user.id)) {
+                                usersById.put(user.id, user);
+                            }
+                        }
+                        loadingRecentUsers.postValue(false);
+                        recentUsers.postValue(new ArrayList<>(usersById.values()));
+                    }
+
+                    @Override
+                    public void onError(Throwable error) {
+                        loadingRecentUsers.postValue(false);
+                        recentUsersError.postValue(error);
+                    }
+                }
+        );
+    }
+
+    private UserDto toUser(ConversationPeerDto peer) {
+        UserDto user = new UserDto();
+        user.id = peer.id;
+        user.displayName = peer.displayName;
+        user.avatarUrl = peer.avatarUrl;
+        return user;
+    }
+
+    private void clearSearchResults() {
+        searchRequestGeneration++;
+        searching.setValue(false);
+        users.setValue(null);
+        searchError.setValue(null);
+    }
+
+    private void publishSelectedUsers() {
+        selectedUsers.setValue(new ArrayList<>(selectedUsersById.values()));
+    }
+
     public static final class OpenConversation {
         public final String conversationId;
         public final String title;
+        public final String type;
 
-        OpenConversation(String conversationId, String title) {
+        OpenConversation(String conversationId, String title, String type) {
             this.conversationId = conversationId;
             this.title = title;
+            this.type = type;
         }
     }
 }
