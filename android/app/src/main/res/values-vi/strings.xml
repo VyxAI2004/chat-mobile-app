@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">Ứng Dụng Chat</string>
+    <string name="login">Đăng nhập</string>
+    <string name="register">Đăng ký</string>
+    <string name="phone_number">Số điện thoại</string>
+    <string name="password">Mật khẩu</string>
+    <string name="conversations">Trò chuyện</string>
+    <string name="contacts">Danh bạ</string>
+    <string name="profile">Hồ sơ cá nhân</string>
+    <string name="send">Gửi</string>
+    <string name="type_message">Nhập tin nhắn...</string>
+</resources>
