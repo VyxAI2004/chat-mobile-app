@@ -14,6 +14,7 @@
     <string name="session_restore_error">Could not restore your saved session. Please sign in again.</string>
     <string name="inbox_empty_state">No conversations yet.</string>
     <string name="inbox_load_error">Could not load conversations. Check your connection and try again.</string>
+    <string name="inbox_realtime_error">Live inbox updates are unavailable.</string>
     <string name="retry">Retry</string>
     <string name="conversation_direct">Direct conversation</string>
     <string name="conversation_untitled_group">Group conversation</string>

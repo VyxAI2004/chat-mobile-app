@@ -238,7 +238,7 @@ def test_duplicate_message_response_uses_http_200(app, client) -> None:
 
     class MessageService:
         def send_message(self, user_id, requested_conversation_id, payload):
-            return existing_message, False, []
+            return existing_message, False, [], None
 
     app.dependency_overrides[get_current_user] = lambda: SimpleNamespace(
         id=USER_ID

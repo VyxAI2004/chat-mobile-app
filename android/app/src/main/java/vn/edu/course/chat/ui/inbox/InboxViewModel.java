@@ -9,21 +9,31 @@ import androidx.lifecycle.MutableLiveData;
 
 import java.util.List;
 
+import vn.edu.course.chat.BuildConfig;
 import vn.edu.course.chat.ChatApp;
+import vn.edu.course.chat.data.remote.ChatWebSocketClient;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
+import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.data.remote.dto.ReceiptUpdatedEventDto;
 import vn.edu.course.chat.data.repository.ConversationRepository;
 
 public class InboxViewModel extends AndroidViewModel {
     private final ConversationRepository conversationRepository;
+    private final ChatApp chatApp;
     private final MutableLiveData<Boolean> loading = new MutableLiveData<>(false);
     private final MutableLiveData<List<ConversationListItemDto>> conversations =
             new MutableLiveData<>();
     private final MutableLiveData<Throwable> error = new MutableLiveData<>();
+    private final MutableLiveData<Throwable> realtimeError = new MutableLiveData<>();
     private boolean requestStarted;
+    private boolean refreshInFlight;
+    private boolean refreshPending;
+    private ChatWebSocketClient webSocketClient;
 
     public InboxViewModel(@NonNull Application application) {
         super(application);
-        conversationRepository = ((ChatApp) application).getConversationRepository();
+        chatApp = (ChatApp) application;
+        conversationRepository = chatApp.getConversationRepository();
     }
 
     public LiveData<Boolean> getLoading() {
@@ -38,6 +48,56 @@ public class InboxViewModel extends AndroidViewModel {
         return error;
     }
 
+    public LiveData<Throwable> getRealtimeError() {
+        return realtimeError;
+    }
+
+    public void consumeRealtimeError() {
+        realtimeError.setValue(null);
+    }
+
+    public void startRealtime() {
+        if (webSocketClient != null) {
+            webSocketClient.start();
+            return;
+        }
+        webSocketClient = new ChatWebSocketClient(
+                BuildConfig.BASE_URL,
+                chatApp.getTokenStore(),
+                new ChatWebSocketClient.Listener() {
+                    @Override
+                    public void onStateChanged(ChatWebSocketClient.State state) {
+                    }
+
+                    @Override
+                    public void onMessage(MessageDto message) {
+                        refreshConversations(false);
+                    }
+
+                    @Override
+                    public void onReceiptUpdated(ReceiptUpdatedEventDto receipt) {
+                    }
+
+                    @Override
+                    public void onReconnected() {
+                        refreshConversations(false);
+                    }
+
+                    @Override
+                    public void onError(Throwable requestError) {
+                        realtimeError.setValue(requestError);
+                    }
+                }
+        );
+        webSocketClient.start();
+    }
+
+    public void stopRealtime() {
+        if (webSocketClient != null) {
+            webSocketClient.stop();
+        }
+    }
+
     public void loadConversationsIfNeeded() {
         if (!requestStarted) {
             loadConversations();
@@ -45,24 +105,67 @@ public class InboxViewModel extends AndroidViewModel {
     }
 
     public void loadConversations() {
-        requestStarted = true;
-        loading.setValue(true);
-        error.setValue(null);
+        refreshConversations(true);
+    }
 
+    private void refreshConversations(boolean showLoading) {
+        requestStarted = true;
+        if (refreshInFlight) {
+            refreshPending = true;
+            if (showLoading) {
+                loading.setValue(true);
+            }
+            return;
+        }
+
+        refreshInFlight = true;
+        if (showLoading) {
+            loading.setValue(true);
+        }
+        error.setValue(null);
         conversationRepository.getConversations(
                 new ConversationRepository.ConversationsCallback() {
                     @Override
                     public void onSuccess(List<ConversationListItemDto> result) {
+                        refreshInFlight = false;
                         loading.postValue(false);
                         conversations.postValue(result);
+                        refreshIfPending();
                     }
 
                     @Override
                     public void onError(Throwable requestError) {
+                        refreshInFlight = false;
                         loading.postValue(false);
-                        error.postValue(requestError);
+                        List<ConversationListItemDto> currentConversations =
+                                conversations.getValue();
+                        if (!showLoading
+                                && currentConversations != null
+                                && !currentConversations.isEmpty()) {
+                            realtimeError.postValue(requestError);
+                        } else {
+                            error.postValue(requestError);
+                        }
+                        refreshIfPending();
                     }
                 }
         );
+    }
+
+    private void refreshIfPending() {
+        if (!refreshPending) {
+            return;
+        }
+        refreshPending = false;
+        refreshConversations(false);
+    }
+
+    @Override
+    protected void onCleared() {
+        if (webSocketClient != null) {
+            webSocketClient.dispose();
+            webSocketClient = null;
+        }
+        super.onCleared();
     }
 }

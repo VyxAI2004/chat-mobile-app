@@ -28,6 +28,8 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
     private final MediaContentLoader mediaContentLoader;
     private final boolean groupConversation;
     private String currentUserId;
+    private String latestOwnMessageId;
+    private boolean peerRepliedAfterLatestOwnMessage;
 
     public MessageAdapter(
             Activity activity,
@@ -57,7 +59,15 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
 
     @Override
     public void onBindViewHolder(@NonNull MessageViewHolder holder, int position) {
-        holder.bind(messages.get(position), currentUserId);
+        MessageDto message = messages.get(position);
+        holder.bind(
+                message,
+                currentUserId,
+                !groupConversation
+                        && !peerRepliedAfterLatestOwnMessage
+                        && message.id != null
+                        && message.id.equals(latestOwnMessageId)
+        );
     }
 
     @Override
@@ -69,6 +79,21 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
         messages.clear();
         messages.addAll(items);
         currentUserId = userId;
+        latestOwnMessageId = null;
+        peerRepliedAfterLatestOwnMessage = false;
+        if (currentUserId != null) {
+            int latestOwnMessageIndex = -1;
+            for (int index = messages.size() - 1; index >= 0; index--) {
+                MessageDto message = messages.get(index);
+                if (currentUserId.equals(message.senderId)) {
+                    latestOwnMessageId = message.id;
+                    latestOwnMessageIndex = index;
+                    break;
+                }
+            }
+            peerRepliedAfterLatestOwnMessage = latestOwnMessageIndex >= 0
+                    && latestOwnMessageIndex < messages.size() - 1;
+        }
         notifyDataSetChanged();
     }
 
@@ -97,7 +122,11 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
             this.groupConversation = groupConversation;
         }
 
-        void bind(MessageDto message, String currentUserId) {
+        void bind(
+                MessageDto message,
+                String currentUserId,
+                boolean isLatestOwnMessage
+        ) {
             boolean isOwnMessage = currentUserId != null
                     && currentUserId.equals(message.senderId);
             row.setGravity(isOwnMessage ? Gravity.END : Gravity.START);
@@ -106,7 +135,9 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
                     itemView.getContext(),
                     isOwnMessage ? R.color.message_outgoing : R.color.message_incoming
             );
-            boolean showReceipt = !groupConversation && isOwnMessage;
+            boolean showReceipt = !groupConversation
+                    && isOwnMessage
+                    && isLatestOwnMessage;
             receiptStatus.setVisibility(showReceipt ? View.VISIBLE : View.GONE);
             if (showReceipt) {
                 receiptStatus.setText(message.readByPeer

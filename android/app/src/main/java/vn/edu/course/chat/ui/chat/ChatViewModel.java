@@ -347,18 +347,29 @@ public class ChatViewModel extends AndroidViewModel {
     }
 
     private void markLatestMessageRead(List<MessageDto> currentMessages) {
-        if (currentMessages == null || currentMessages.isEmpty()) {
+        if (currentMessages == null || currentMessages.isEmpty() || currentUserId == null) {
             return;
         }
-        MessageDto latestMessage = currentMessages.get(currentMessages.size() - 1);
+        MessageDto latestMessage = null;
+        for (int index = currentMessages.size() - 1; index >= 0; index--) {
+            MessageDto candidate = currentMessages.get(index);
+            if (!currentUserId.equals(candidate.senderId)) {
+                latestMessage = candidate;
+                break;
+            }
+        }
+        if (latestMessage == null) {
+            return;
+        }
         if (latestMessage.id == null
                 || latestMessage.id.equals(lastReadRequestedMessageId)) {
             return;
         }
-        lastReadRequestedMessageId = latestMessage.id;
+        String lastReadMessageId = latestMessage.id;
+        lastReadRequestedMessageId = lastReadMessageId;
         conversationRepository.markConversationRead(
                 conversationId,
-                latestMessage.id,
+                lastReadMessageId,
                 new ConversationRepository.ReadReceiptCallback() {
                     @Override
                     public void onSuccess(MarkReadResponseDto receipt) {
@@ -367,6 +378,9 @@ public class ChatViewModel extends AndroidViewModel {
 
                     @Override
                     public void onError(Throwable requestError) {
+                        if (lastReadMessageId.equals(lastReadRequestedMessageId)) {
+                            lastReadRequestedMessageId = null;
+                        }
                         readError.postValue(requestError);
                     }
                 }

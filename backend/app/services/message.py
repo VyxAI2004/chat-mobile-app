@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -8,8 +9,14 @@ from sqlalchemy.exc import IntegrityError
 
 from app.core.logger import service_boundary
 from app.core.unit_of_work import UnitOfWork
+from app.models.conversation import Conversation
 from app.models.message import Message
-from app.schemas.dto.message import CreateMessageRequest, MessageResponse
+from app.schemas.dto.message import (
+    CreateMessageRequest,
+    MarkReadResponse,
+    MessageResponse,
+)
+from app.shared.enums import ConversationType
 
 from .base import BaseService
 
@@ -26,16 +33,24 @@ class MessageService(
         current_user_id: UUID,
         conversation_id: UUID,
         payload: CreateMessageRequest,
-    ) -> tuple[MessageResponse, bool, list[UUID]]:
+    ) -> tuple[MessageResponse, bool, list[UUID], MarkReadResponse | None]:
         with self.uow:
-            self._get_conversation_for_user(conversation_id, current_user_id)
+            conversation = self._get_conversation_for_user(
+                conversation_id, current_user_id
+            )
             client_id = str(payload.client_id)
             existing = self.uow.messages.get_by_client_id(client_id)
             if existing is not None:
                 self._validate_duplicate(
                     existing, conversation_id, current_user_id
                 )
-                return MessageResponse.model_validate(existing), False, []
+                return MessageResponse.model_validate(existing), False, [], None
+
+            read_receipt = self._mark_previous_direct_messages_read(
+                conversation,
+                conversation_id,
+                current_user_id,
+            )
             try:
                 with self.uow.db.begin_nested():
                     message = self.uow.messages.create(
@@ -61,7 +76,7 @@ class MessageService(
                 self._validate_duplicate(
                     existing, conversation_id, current_user_id
                 )
-                return MessageResponse.model_validate(existing), False, []
+                return MessageResponse.model_validate(existing), False, [], None
             members = self.uow.conversation_members.list_by_conversation(
                 conversation_id
             )
@@ -79,7 +94,46 @@ class MessageService(
                         "read_at": None,
                     }
                 )
-            return MessageResponse.model_validate(message), True, recipient_ids
+            return (
+                MessageResponse.model_validate(message),
+                True,
+                recipient_ids,
+                read_receipt,
+            )
+
+    def _mark_previous_direct_messages_read(
+        self,
+        conversation: Conversation,
+        conversation_id: UUID,
+        current_user_id: UUID,
+    ) -> MarkReadResponse | None:
+        if conversation.type is not ConversationType.DIRECT:
+            return None
+
+        latest_message = self.uow.messages.get_latest(conversation_id)
+        if latest_message is None or latest_message.sender_id == current_user_id:
+            return None
+
+        read_at = datetime.now(timezone.utc)
+        self.uow.message_receipts.mark_read(
+            latest_message.id,
+            current_user_id,
+            read_at,
+        )
+        self.uow.message_receipts.mark_read_through(
+            conversation_id=conversation_id,
+            user_id=current_user_id,
+            server_time_ms=latest_message.server_time_ms,
+            message_id=latest_message.id,
+            read_at=read_at,
+        )
+        receipt = self.uow.message_receipts.get_receipt(
+            latest_message.id,
+            current_user_id,
+        )
+        if receipt is None:
+            raise RuntimeError("Read receipt was not persisted.")
+        return MarkReadResponse.model_validate(receipt)
 
     @staticmethod
     def _validate_duplicate(
@@ -136,12 +190,11 @@ class MessageService(
 
     def _get_conversation_for_user(
         self, conversation_id: UUID, user_id: UUID
-    ) -> None:
-        if (
-            self.uow.conversations.get_for_user(conversation_id, user_id)
-            is None
-        ):
+    ) -> Conversation:
+        conversation = self.uow.conversations.get_for_user(conversation_id, user_id)
+        if conversation is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Conversation not found",
             )
+        return conversation

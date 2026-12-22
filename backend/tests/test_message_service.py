@@ -9,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from app.schemas.dto.message import CreateMessageRequest
 from app.services.message import MessageService
+from app.shared.enums import ConversationType
 
 
 def _message(client_id, conversation_id, sender_id):
@@ -31,10 +32,17 @@ def _message(client_id, conversation_id, sender_id):
 
 
 class _FakeMessages:
-    def __init__(self, existing=None, insert_error=None, history=None):
+    def __init__(
+        self,
+        existing=None,
+        insert_error=None,
+        history=None,
+        latest_message=None,
+    ):
         self.existing = existing
         self.insert_error = insert_error
         self.history = history or []
+        self.latest_message = latest_message
         self.lookup_count = 0
         self.create_count = 0
 
@@ -52,21 +60,44 @@ class _FakeMessages:
         self.list_arguments = (conversation_id, before_ms, before_id, limit)
         return self.history
 
+    def get_latest(self, conversation_id):
+        return self.latest_message
+
 
 class _FakeUnitOfWork:
-    def __init__(self, messages, read_message_ids=None):
+    def __init__(
+        self,
+        messages,
+        read_message_ids=None,
+        conversation_type=ConversationType.DIRECT,
+    ):
         self.messages = messages
         self.conversations = SimpleNamespace(
-            get_for_user=lambda conversation_id, user_id: object()
+            get_for_user=lambda conversation_id, user_id: SimpleNamespace(
+                type=conversation_type
+            )
         )
         self.conversation_members = SimpleNamespace(list_by_conversation=lambda _: [])
+        self.receipt = None
         self.message_receipts = SimpleNamespace(
             create=lambda values: None,
             list_read_message_ids_for_other_users=lambda message_ids, user_id: (
                 read_message_ids or set()
             ),
+            mark_read=self._mark_read,
+            mark_read_through=lambda **kwargs: None,
+            get_receipt=lambda message_id, user_id: self.receipt,
         )
         self.db = SimpleNamespace(begin_nested=lambda: nullcontext())
+
+    def _mark_read(self, message_id, user_id, read_at):
+        self.receipt = SimpleNamespace(
+            message_id=message_id,
+            user_id=user_id,
+            delivered_at=read_at,
+            read_at=read_at,
+        )
+        return self.receipt
 
     def __enter__(self):
         return self
@@ -83,7 +114,7 @@ def test_duplicate_client_id_returns_existing_message_without_insert() -> None:
     messages = _FakeMessages(existing=existing)
     service = MessageService(_FakeUnitOfWork(messages))
 
-    response, created, recipients = service.send_message(
+    response, created, recipients, read_receipt = service.send_message(
         sender_id,
         conversation_id,
         CreateMessageRequest(client_id=client_id, text="hello"),
@@ -92,6 +123,7 @@ def test_duplicate_client_id_returns_existing_message_without_insert() -> None:
     assert response.id == existing.id
     assert created is False
     assert recipients == []
+    assert read_receipt is None
     assert messages.create_count == 0
 
 
@@ -133,7 +165,7 @@ def test_concurrent_duplicate_insert_returns_existing_message() -> None:
     messages.get_by_client_id = lookup
     service = MessageService(_FakeUnitOfWork(messages))
 
-    response, created, recipients = service.send_message(
+    response, created, recipients, read_receipt = service.send_message(
         sender_id,
         conversation_id,
         CreateMessageRequest(client_id=client_id, text="hello"),
@@ -142,6 +174,7 @@ def test_concurrent_duplicate_insert_returns_existing_message() -> None:
     assert response.id == existing.id
     assert created is False
     assert recipients == []
+    assert read_receipt is None
     assert messages.create_count == 1
 
 
@@ -183,3 +216,43 @@ def test_history_includes_peer_read_status_for_own_messages() -> None:
 
     assert result[0].read_by_peer is True
     assert result[1].read_by_peer is False
+
+
+def test_sending_direct_reply_marks_previous_peer_message_read() -> None:
+    conversation_id = uuid4()
+    current_user_id = uuid4()
+    previous_message = _message(uuid4(), conversation_id, uuid4())
+    messages = _FakeMessages(latest_message=previous_message)
+    uow = _FakeUnitOfWork(messages)
+    service = MessageService(uow)
+
+    _, created, _, read_receipt = service.send_message(
+        current_user_id,
+        conversation_id,
+        CreateMessageRequest(client_id=uuid4(), text="reply"),
+    )
+
+    assert created is True
+    assert read_receipt is not None
+    assert read_receipt.message_id == previous_message.id
+    assert read_receipt.user_id == current_user_id
+    assert uow.receipt.message_id == previous_message.id
+
+
+def test_sending_group_reply_does_not_mark_messages_read() -> None:
+    conversation_id = uuid4()
+    current_user_id = uuid4()
+    previous_message = _message(uuid4(), conversation_id, uuid4())
+    messages = _FakeMessages(latest_message=previous_message)
+    uow = _FakeUnitOfWork(messages, conversation_type=ConversationType.GROUP)
+    service = MessageService(uow)
+
+    _, created, _, read_receipt = service.send_message(
+        current_user_id,
+        conversation_id,
+        CreateMessageRequest(client_id=uuid4(), text="reply"),
+    )
+
+    assert created is True
+    assert read_receipt is None
+    assert uow.receipt is None

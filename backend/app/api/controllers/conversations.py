@@ -82,7 +82,7 @@ def send_message(
     current_user: CurrentUser,
     service: MessageServiceDep,
 ) -> JSONResponse:
-    response, created, recipient_ids = service.send_message(
+    response, created, recipient_ids, read_receipt = service.send_message(
         current_user.id, conversation_id, payload
     )
     if created:
@@ -93,6 +93,19 @@ def send_message(
                 "message": response.model_dump(mode="json"),
             },
         )
+        if read_receipt is not None:
+            connection_manager.broadcast_sync(
+                recipient_ids,
+                {
+                    "type": "receipt.updated",
+                    "conversation_id": str(conversation_id),
+                    "user_id": str(current_user.id),
+                    "message_id": str(read_receipt.message_id),
+                    "read_at": int(read_receipt.read_at.timestamp() * 1000)
+                    if read_receipt.read_at
+                    else None,
+                },
+            )
     return JSONResponse(
         status_code=201 if created else 200,
         content=response.model_dump(mode="json"),

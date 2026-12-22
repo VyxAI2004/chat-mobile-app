@@ -6,6 +6,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
@@ -62,12 +63,36 @@ public class MainActivity extends AppCompatActivity {
             renderState();
         });
         inboxViewModel.getError().observe(this, error -> renderState());
+        inboxViewModel.getRealtimeError().observe(this, error -> {
+            if (error != null) {
+                Toast.makeText(
+                        this,
+                        R.string.inbox_realtime_error,
+                        Toast.LENGTH_LONG
+                ).show();
+                inboxViewModel.consumeRealtimeError();
+            }
+        });
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        inboxViewModel.startRealtime();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         inboxViewModel.loadConversations();
+    }
+
+    @Override
+    protected void onStop() {
+        if (inboxViewModel != null) {
+            inboxViewModel.stopRealtime();
+        }
+        super.onStop();
     }
 
     private void openConversation(ConversationListItemDto conversation) {
