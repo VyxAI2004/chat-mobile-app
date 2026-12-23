@@ -48,8 +48,6 @@ public class MainActivity extends AppCompatActivity {
     private View activeFriendsSection;
     private ActiveFriendAdapter activeFriendAdapter;
     private List<ConversationListItemDto> allConversations = Collections.emptyList();
-    private String searchQuery = "";
-    private int filterMode = 0;
     private int displayedConversationCount = 0;
 
     @Override
@@ -82,7 +80,14 @@ public class MainActivity extends AppCompatActivity {
                 R.id.nav_chats
         );
 
+        inboxViewModel = new ViewModelProvider(this).get(InboxViewModel.class);
+
         EditText inboxSearchInput = findViewById(R.id.inbox_search_input);
+        String savedQuery = inboxViewModel.getSearchQuery();
+        if (!savedQuery.isEmpty()) {
+            inboxSearchInput.setText(savedQuery);
+            inboxSearchInput.setSelection(savedQuery.length());
+        }
         inboxSearchInput.addTextChangedListener(new TextWatcher() {
             @Override
             public void beforeTextChanged(CharSequence s, int start, int count, int after) {
@@ -90,8 +95,9 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
-                searchQuery = s == null ? "" : s.toString();
+                inboxViewModel.setSearchQuery(s == null ? "" : s.toString());
                 applyFilters();
+                renderState();
             }
 
             @Override
@@ -99,27 +105,29 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         ChipGroup filterGroup = findViewById(R.id.inbox_filter_group);
+        int initialChipId = chipIdForFilterMode(inboxViewModel.getFilterMode());
+        filterGroup.check(initialChipId);
         filterGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.contains(R.id.filter_unread_chip)) {
-                filterMode = 1;
+                inboxViewModel.setFilterMode(InboxFilter.MODE_UNREAD);
             } else if (checkedIds.contains(R.id.filter_group_chip)) {
-                filterMode = 2;
+                inboxViewModel.setFilterMode(InboxFilter.MODE_GROUP);
             } else {
-                filterMode = 0;
+                inboxViewModel.setFilterMode(InboxFilter.MODE_ALL);
             }
             applyFilters();
+            renderState();
             updateFilterChipStyles(
                     checkedIds.isEmpty() ? R.id.filter_all_chip : checkedIds.get(0)
             );
         });
-        updateFilterChipStyles(R.id.filter_all_chip);
+        updateFilterChipStyles(initialChipId);
 
         Button retryButton = findViewById(R.id.inbox_retry_button);
         retryButton.setOnClickListener(view -> inboxViewModel.loadConversations());
         findViewById(R.id.new_chat_button).setOnClickListener(view ->
                 startActivity(new Intent(this, UserSearchActivity.class))
         );
-        inboxViewModel = new ViewModelProvider(this).get(InboxViewModel.class);
         inboxViewModel.getLoading().observe(this, loading -> renderState());
         inboxViewModel.getConversations().observe(this, items -> {
             allConversations = items == null ? Collections.emptyList() : items;
@@ -187,38 +195,27 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void applyFilters() {
-        int totalUnread = 0;
-        for (ConversationListItemDto conversation : allConversations) {
-            totalUnread += conversation.unreadCount;
+    private int chipIdForFilterMode(int mode) {
+        if (mode == InboxFilter.MODE_UNREAD) {
+            return R.id.filter_unread_chip;
         }
+        if (mode == InboxFilter.MODE_GROUP) {
+            return R.id.filter_group_chip;
+        }
+        return R.id.filter_all_chip;
+    }
+
+    private void applyFilters() {
+        int totalUnread = InboxFilter.countTotalUnread(allConversations);
         unreadPill.setText(getString(R.string.inbox_unread_pill_format, totalUnread));
         unreadPill.setVisibility(totalUnread > 0 ? View.VISIBLE : View.GONE);
-        String query = searchQuery.trim().toLowerCase(Locale.ROOT);
-        List<ConversationListItemDto> filtered = new ArrayList<>();
-        for (ConversationListItemDto conversation : allConversations) {
-            if (filterMode == 1 && conversation.unreadCount <= 0) {
-                continue;
-            }
-            if (filterMode == 2 && !"GROUP".equals(conversation.type)) {
-                continue;
-            }
-            if (!query.isEmpty()) {
-                String title = ConversationTitle.getTitle(
-                        conversation,
-                        getString(R.string.conversation_direct),
-                        getString(R.string.conversation_untitled_group)
-                ).toLowerCase(Locale.ROOT);
-                String preview = conversation.lastMessage != null
-                        && conversation.lastMessage.text != null
-                        ? conversation.lastMessage.text.toLowerCase(Locale.ROOT)
-                        : "";
-                if (!title.contains(query) && !preview.contains(query)) {
-                    continue;
-                }
-            }
-            filtered.add(conversation);
-        }
+        List<ConversationListItemDto> filtered = InboxFilter.filter(
+                allConversations,
+                inboxViewModel.getFilterMode(),
+                inboxViewModel.getSearchQuery(),
+                getString(R.string.conversation_direct),
+                getString(R.string.conversation_untitled_group)
+        );
         conversationAdapter.setConversations(filtered);
         displayedConversationCount = filtered.size();
     }

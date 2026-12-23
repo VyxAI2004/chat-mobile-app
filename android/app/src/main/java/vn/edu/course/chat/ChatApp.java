@@ -9,6 +9,7 @@ import vn.edu.course.chat.data.remote.ApiClient;
 import vn.edu.course.chat.data.remote.ApiService;
 import vn.edu.course.chat.data.repository.AuthRepository;
 import vn.edu.course.chat.data.repository.ConversationRepository;
+import vn.edu.course.chat.session.AppPreferences;
 import vn.edu.course.chat.session.TokenStore;
 
 public class ChatApp extends Application {
@@ -16,10 +17,13 @@ public class ChatApp extends Application {
     private AuthRepository authRepository;
     private ConversationRepository conversationRepository;
     private TokenStore tokenStore;
+    private AppPreferences appPreferences;
 
     @Override
     public void onCreate() {
         super.onCreate();
+        appPreferences = new AppPreferences(this);
+        appPreferences.applySavedSettings();
         tokenStore = new TokenStore(this);
         apiService = ApiClient.create(BuildConfig.BASE_URL, tokenStore);
         authRepository = new AuthRepository(apiService, tokenStore);
@@ -40,6 +44,10 @@ public class ChatApp extends Application {
 
     public TokenStore getTokenStore() {
         return tokenStore;
+    }
+
+    public AppPreferences getAppPreferences() {
+        return appPreferences;
     }
 
     public boolean hasStoredSession() throws GeneralSecurityException, IOException {

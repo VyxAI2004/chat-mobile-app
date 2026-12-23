@@ -19,6 +19,7 @@ public class UserProfileViewModel extends AndroidViewModel {
     private final MutableLiveData<Throwable> loadError = new MutableLiveData<>();
     private final MutableLiveData<Throwable> saveError = new MutableLiveData<>();
     private final MutableLiveData<Boolean> saveCompleted = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> editFormVisible = new MutableLiveData<>(false);
 
     public UserProfileViewModel(@NonNull Application application) {
         super(application);
@@ -47,6 +48,19 @@ public class UserProfileViewModel extends AndroidViewModel {
 
     public LiveData<Boolean> getSaveCompleted() {
         return saveCompleted;
+    }
+
+    public LiveData<Boolean> getEditFormVisible() {
+        return editFormVisible;
+    }
+
+    public void toggleEditFormVisible() {
+        boolean current = Boolean.TRUE.equals(editFormVisible.getValue());
+        editFormVisible.setValue(!current);
+    }
+
+    public void setEditFormVisible(boolean visible) {
+        editFormVisible.setValue(visible);
     }
 
     public void loadProfile() {

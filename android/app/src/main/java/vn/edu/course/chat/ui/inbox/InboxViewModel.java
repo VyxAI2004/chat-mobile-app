@@ -32,6 +32,8 @@ public class InboxViewModel extends AndroidViewModel {
     private boolean profileRequestStarted;
     private boolean refreshInFlight;
     private boolean refreshPending;
+    private String searchQuery = "";
+    private int filterMode = InboxFilter.MODE_ALL;
     private ChatWebSocketClient webSocketClient;
 
     public InboxViewModel(@NonNull Application application) {
@@ -70,6 +72,22 @@ public class InboxViewModel extends AndroidViewModel {
 
     public void consumeProfileError() {
         profileError.setValue(null);
+    }
+
+    public String getSearchQuery() {
+        return searchQuery;
+    }
+
+    public void setSearchQuery(String query) {
+        searchQuery = query == null ? "" : query;
+    }
+
+    public int getFilterMode() {
+        return filterMode;
+    }
+
+    public void setFilterMode(int mode) {
+        filterMode = mode;
     }
 
     public void loadCurrentUserIfNeeded() {
