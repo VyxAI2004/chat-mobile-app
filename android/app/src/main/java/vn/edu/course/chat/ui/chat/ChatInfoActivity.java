@@ -14,6 +14,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -47,6 +48,8 @@ public class ChatInfoActivity extends AppCompatActivity {
     private RecyclerView searchResultsList;
     private TextView messageCountValue;
     private TextView mediaCountValue;
+    private TextView themeValue;
+    private String currentConversationId;
     private String peerPhone;
     private boolean groupConversation;
 
@@ -61,6 +64,7 @@ public class ChatInfoActivity extends AppCompatActivity {
             finish();
             return;
         }
+        currentConversationId = conversationId;
         String conversationTitle = getIntent().getStringExtra(EXTRA_CONVERSATION_TITLE);
         groupConversation = "GROUP".equals(getIntent().getStringExtra(EXTRA_CONVERSATION_TYPE));
         peerPhone = getIntent().getStringExtra(EXTRA_PEER_PHONE);
@@ -95,6 +99,8 @@ public class ChatInfoActivity extends AppCompatActivity {
         searchResultsList = findViewById(R.id.chat_info_search_results);
         messageCountValue = findViewById(R.id.chat_info_message_count);
         mediaCountValue = findViewById(R.id.chat_info_media_count);
+        themeValue = findViewById(R.id.chat_info_theme_value);
+        updateThemeSummary();
 
         searchAdapter = new MessageSearchAdapter(this::selectSearchResult);
         searchResultsList.setLayoutManager(new LinearLayoutManager(this));
@@ -105,6 +111,7 @@ public class ChatInfoActivity extends AppCompatActivity {
         findViewById(R.id.chat_info_back_button).setOnClickListener(view -> finish());
         findViewById(R.id.chat_info_action_call).setOnClickListener(view -> startVoiceCall());
         findViewById(R.id.chat_info_action_search).setOnClickListener(view -> openSearchSection());
+        findViewById(R.id.chat_info_row_theme).setOnClickListener(view -> showThemePickerDialog());
         findViewById(R.id.chat_info_row_search).setOnClickListener(view -> openSearchSection());
         findViewById(R.id.chat_info_action_refresh).setOnClickListener(view -> {
             Intent data = new Intent();
@@ -154,6 +161,37 @@ public class ChatInfoActivity extends AppCompatActivity {
         });
 
         viewModel.loadMessagesIfNeeded(conversationId);
+    }
+
+    private void updateThemeSummary() {
+        String themeId = ((ChatApp) getApplication()).getAppPreferences()
+                .getChatThemeId(currentConversationId);
+        ChatTheme theme = ChatTheme.fromId(themeId);
+        themeValue.setText(theme.labelResId);
+    }
+
+    private void showThemePickerDialog() {
+        ChatTheme[] themes = ChatTheme.values();
+        String[] labels = new String[themes.length];
+        String currentThemeId = ((ChatApp) getApplication()).getAppPreferences()
+                .getChatThemeId(currentConversationId);
+        int checkedIndex = 0;
+        for (int i = 0; i < themes.length; i++) {
+            labels[i] = getString(themes[i].labelResId);
+            if (themes[i].id.equals(currentThemeId)) {
+                checkedIndex = i;
+            }
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.chat_theme_title)
+                .setSingleChoiceItems(labels, checkedIndex, (dialog, which) -> {
+                    dialog.dismiss();
+                    ((ChatApp) getApplication()).getAppPreferences()
+                            .setChatThemeId(currentConversationId, themes[which].id);
+                    updateThemeSummary();
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
     }
 
     private void openSearchSection() {

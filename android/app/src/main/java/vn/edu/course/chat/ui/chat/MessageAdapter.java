@@ -45,6 +45,7 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
     private String currentUserId;
     private String latestOwnMessageId;
     private boolean peerRepliedAfterLatestOwnMessage;
+    private ChatTheme chatTheme = ChatTheme.DEFAULT;
 
     public MessageAdapter(
             Activity activity,
@@ -78,11 +79,16 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
         );
     }
 
+    public void setChatTheme(ChatTheme theme) {
+        chatTheme = theme == null ? ChatTheme.DEFAULT : theme;
+        notifyDataSetChanged();
+    }
+
     @Override
     public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
         Object item = displayItems.get(position);
         if (item instanceof String) {
-            ((DateHeaderViewHolder) holder).bind((String) item);
+            ((DateHeaderViewHolder) holder).bind((String) item, chatTheme);
             return;
         }
         MessageDto message = (MessageDto) item;
@@ -96,7 +102,8 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                         && !peerRepliedAfterLatestOwnMessage
                         && message.id != null
                         && message.id.equals(latestOwnMessageId),
-                showTimestampByDefault
+                showTimestampByDefault,
+                chatTheme
         );
     }
 
@@ -216,8 +223,12 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
             dateSeparator = itemView.findViewById(R.id.date_separator);
         }
 
-        void bind(String label) {
+        void bind(String label, ChatTheme theme) {
             dateSeparator.setText(label);
+            int color = theme.isCustom()
+                    ? theme.secondaryTextColor
+                    : ContextCompat.getColor(itemView.getContext(), R.color.on_surface_variant);
+            dateSeparator.setTextColor(color);
         }
     }
 
@@ -255,11 +266,16 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                 MessageDto message,
                 String currentUserId,
                 boolean isLatestOwnMessage,
-                boolean showTimestampByDefault
+                boolean showTimestampByDefault,
+                ChatTheme theme
         ) {
             boolean isOwnMessage = currentUserId != null
                     && currentUserId.equals(message.senderId);
             row.setGravity(isOwnMessage ? Gravity.END : Gravity.START);
+
+            int secondaryColor = theme.isCustom()
+                    ? theme.secondaryTextColor
+                    : ContextCompat.getColor(itemView.getContext(), R.color.on_surface_variant);
 
             boolean showReceipt = !groupConversation
                     && isOwnMessage
@@ -269,10 +285,11 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                 receiptStatus.setText(message.readByPeer
                         ? R.string.message_read
                         : R.string.message_sent);
+                receiptStatus.setTextColor(secondaryColor);
             }
             int bubbleBackground = isOwnMessage
-                    ? R.drawable.bg_message_outgoing
-                    : R.drawable.bg_message_incoming;
+                    ? theme.outgoingBubbleResId
+                    : theme.incomingBubbleResId;
             boolean showTimestamp = message.serverTimeMs > 0
                     && (showTimestampByDefault || adapter.isTimestampExpanded(message));
             if (showTimestamp) {
@@ -280,6 +297,7 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                         "HH:mm", Locale.getDefault()
                 ).format(new Date(message.serverTimeMs)));
                 messageTime.setGravity(isOwnMessage ? Gravity.END : Gravity.START);
+                messageTime.setTextColor(secondaryColor);
                 messageTime.setVisibility(View.VISIBLE);
             } else {
                 messageTime.setVisibility(View.GONE);
@@ -301,10 +319,16 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                 messageImage.setVisibility(View.GONE);
                 messageText.setVisibility(View.VISIBLE);
                 messageText.setBackgroundResource(bubbleBackground);
-                messageText.setTextColor(ContextCompat.getColor(
-                        itemView.getContext(),
-                        isOwnMessage ? R.color.on_message_outgoing : R.color.on_surface
-                ));
+                int textColor;
+                if (theme.isCustom()) {
+                    textColor = isOwnMessage ? theme.outgoingTextColor : theme.incomingTextColor;
+                } else {
+                    textColor = ContextCompat.getColor(
+                            itemView.getContext(),
+                            isOwnMessage ? R.color.on_message_outgoing : R.color.on_surface
+                    );
+                }
+                messageText.setTextColor(textColor);
                 messageText.setText(getMessageText(message));
                 messageImage.setOnLongClickListener(null);
                 messageText.setOnClickListener(view -> {

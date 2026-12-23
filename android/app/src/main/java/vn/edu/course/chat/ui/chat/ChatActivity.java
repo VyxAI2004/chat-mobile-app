@@ -4,6 +4,7 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.location.Location;
 import android.location.LocationManager;
 import android.media.MediaRecorder;
@@ -19,6 +20,7 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -74,6 +76,14 @@ public class ChatActivity extends AppCompatActivity {
     private RecyclerView messagesList;
     private TextView emptyState;
     private TextView connectionStatus;
+    private TextView chatTitleView;
+    private View chatHeaderView;
+    private View chatComposerView;
+    private View messagesContainer;
+    private ImageButton backButton;
+    private MaterialButton callButton;
+    private MaterialButton moreButton;
+    private TextInputLayout messageInputLayout;
     private View errorPanel;
     private EditText messageInput;
     private MaterialButton sendButton;
@@ -108,7 +118,11 @@ public class ChatActivity extends AppCompatActivity {
         peerPhone = getIntent().getStringExtra(EXTRA_PEER_PHONE);
         peerAvatarUrl = getIntent().getStringExtra(EXTRA_PEER_AVATAR_URL);
 
-        TextView title = findViewById(R.id.chat_title);
+        chatHeaderView = findViewById(R.id.chat_header);
+        chatComposerView = findViewById(R.id.chat_composer);
+        messagesContainer = findViewById(R.id.chat_messages_container);
+        chatTitleView = findViewById(R.id.chat_title);
+        TextView title = chatTitleView;
         String conversationTitle = getIntent().getStringExtra(EXTRA_CONVERSATION_TITLE);
         boolean isGroup = "GROUP".equals(
                 getIntent().getStringExtra(EXTRA_CONVERSATION_TYPE)
@@ -133,7 +147,8 @@ public class ChatActivity extends AppCompatActivity {
         ((ChatApp) getApplication()).getAvatarLoader()
                 .loadAvatar(peerAvatarUrl, chatAvatarImage, chatAvatar);
 
-        findViewById(R.id.chat_back_button).setOnClickListener(view -> finish());
+        backButton = findViewById(R.id.chat_back_button);
+        backButton.setOnClickListener(view -> finish());
         progressBar = findViewById(R.id.chat_progress);
         messagesList = findViewById(R.id.messages_list);
         emptyState = findViewById(R.id.chat_empty_state);
@@ -142,9 +157,11 @@ public class ChatActivity extends AppCompatActivity {
         messageInput = findViewById(R.id.message_input);
         sendButton = findViewById(R.id.send_message_button);
         attachmentButton = findViewById(R.id.attach_message_button);
-        findViewById(R.id.chat_call_button).setOnClickListener(view -> startVoiceCall());
-        findViewById(R.id.chat_more_button).setOnClickListener(view -> openChatInfoScreen());
-        TextInputLayout messageInputLayout = findViewById(R.id.message_input_layout);
+        callButton = findViewById(R.id.chat_call_button);
+        moreButton = findViewById(R.id.chat_more_button);
+        callButton.setOnClickListener(view -> startVoiceCall());
+        moreButton.setOnClickListener(view -> openChatInfoScreen());
+        messageInputLayout = findViewById(R.id.message_input_layout);
         messageInputLayout.setEndIconOnClickListener(view -> {
             int selection = messageInput.getSelectionEnd();
             String emoji = "😊";
@@ -313,7 +330,61 @@ public class ChatActivity extends AppCompatActivity {
             return false;
         });
 
+        applyChatTheme();
         chatViewModel.loadMessagesIfNeeded(conversationId);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (currentConversationId != null && messageAdapter != null) {
+            applyChatTheme();
+        }
+    }
+
+    private void applyChatTheme() {
+        String themeId = ((ChatApp) getApplication()).getAppPreferences()
+                .getChatThemeId(currentConversationId);
+        ChatTheme theme = ChatTheme.fromId(themeId);
+        messageAdapter.setChatTheme(theme);
+
+        if (theme.isCustom()) {
+            messagesContainer.setBackgroundResource(theme.backgroundDrawableResId);
+            chatHeaderView.setBackgroundColor(theme.headerBackgroundColor);
+            chatComposerView.setBackgroundColor(theme.composerBackgroundColor);
+            chatTitleView.setTextColor(theme.primaryTextColor);
+            connectionStatus.setTextColor(theme.secondaryTextColor);
+            emptyState.setTextColor(theme.secondaryTextColor);
+            backButton.setColorFilter(theme.primaryTextColor);
+            callButton.setIconTint(ColorStateList.valueOf(theme.accentColor));
+            moreButton.setIconTint(ColorStateList.valueOf(theme.accentColor));
+            sendButton.setBackgroundTintList(ColorStateList.valueOf(theme.accentColor));
+            attachmentButton.setIconTint(ColorStateList.valueOf(theme.accentColor));
+            messageInputLayout.setBoxStrokeColor(theme.accentColor);
+            messageInputLayout.setEndIconTintList(ColorStateList.valueOf(theme.accentColor));
+            messageInput.setTextColor(theme.primaryTextColor);
+        } else {
+            int surface = ContextCompat.getColor(this, R.color.surface);
+            int surfaceLowest = ContextCompat.getColor(this, R.color.surface_container_lowest);
+            int primary = ContextCompat.getColor(this, R.color.primary);
+            int onSurface = ContextCompat.getColor(this, R.color.on_surface);
+            int onSurfaceVariant = ContextCompat.getColor(this, R.color.on_surface_variant);
+
+            messagesContainer.setBackgroundColor(surface);
+            chatHeaderView.setBackgroundColor(surfaceLowest);
+            chatComposerView.setBackgroundColor(surfaceLowest);
+            chatTitleView.setTextColor(onSurface);
+            connectionStatus.setTextColor(onSurfaceVariant);
+            emptyState.setTextColor(onSurfaceVariant);
+            backButton.clearColorFilter();
+            callButton.setIconTint(ColorStateList.valueOf(onSurface));
+            moreButton.setIconTint(ColorStateList.valueOf(onSurface));
+            sendButton.setBackgroundTintList(ColorStateList.valueOf(primary));
+            attachmentButton.setIconTint(ColorStateList.valueOf(onSurfaceVariant));
+            messageInputLayout.setBoxStrokeColor(primary);
+            messageInputLayout.setEndIconTintList(ColorStateList.valueOf(onSurfaceVariant));
+            messageInput.setTextColor(onSurface);
+        }
     }
 
     @Override

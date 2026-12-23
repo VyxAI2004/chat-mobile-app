@@ -192,4 +192,9 @@
     <string name="chat_info_section_actions">Chat details &amp; tools</string>
     <string name="chat_info_total_messages">Messages loaded</string>
     <string name="chat_info_shared_media">Photos, files &amp; audio</string>
+    <string name="chat_theme_title">Chat theme</string>
+    <string name="chat_theme_default">Default</string>
+    <string name="chat_theme_pink">Soft pink</string>
+    <string name="chat_theme_green">Soft green</string>
+    <string name="chat_theme_yellow">Soft yellow</string>
 </resources>

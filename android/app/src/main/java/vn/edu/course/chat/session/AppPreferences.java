@@ -15,6 +15,7 @@ public final class AppPreferences {
     private static final String KEY_NOTIFICATIONS = "notifications_enabled";
     private static final String KEY_NOTIFICATION_SOUND = "notification_sound_mode";
     private static final String KEY_SHOW_ACTIVITY = "show_activity_enabled";
+    private static final String KEY_CHAT_THEME_PREFIX = "chat_theme_";
 
     public static final String LANGUAGE_SYSTEM = "";
     public static final String LANGUAGE_VI = "vi";
@@ -96,6 +97,21 @@ public final class AppPreferences {
 
     public void setShowActivityEnabled(boolean enabled) {
         preferences.edit().putBoolean(KEY_SHOW_ACTIVITY, enabled).apply();
+    }
+
+    public String getChatThemeId(String conversationId) {
+        if (conversationId == null || conversationId.trim().isEmpty()) {
+            return "default";
+        }
+        return preferences.getString(KEY_CHAT_THEME_PREFIX + conversationId, "default");
+    }
+
+    public void setChatThemeId(String conversationId, String themeId) {
+        if (conversationId == null || conversationId.trim().isEmpty()) {
+            return;
+        }
+        String value = themeId == null ? "default" : themeId;
+        preferences.edit().putString(KEY_CHAT_THEME_PREFIX + conversationId, value).apply();
     }
 
     public void applySavedSettings() {
