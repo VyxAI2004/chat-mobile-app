@@ -1,18 +1,26 @@
 package vn.edu.course.chat.ui.profile;
 
 import android.app.Application;
+import android.net.Uri;
 
 import androidx.annotation.NonNull;
 import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import java.io.IOException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 import vn.edu.course.chat.ChatApp;
+import vn.edu.course.chat.data.remote.MediaUploadFile;
+import vn.edu.course.chat.data.remote.dto.MediaUploadResponseDto;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 import vn.edu.course.chat.data.repository.ConversationRepository;
 
 public class UserProfileViewModel extends AndroidViewModel {
     private final ConversationRepository conversationRepository;
+    private final ExecutorService uploadExecutor = Executors.newSingleThreadExecutor();
     private final MutableLiveData<Boolean> loading = new MutableLiveData<>(false);
     private final MutableLiveData<Boolean> saving = new MutableLiveData<>(false);
     private final MutableLiveData<UserDto> profile = new MutableLiveData<>();
@@ -122,7 +130,7 @@ public class UserProfileViewModel extends AndroidViewModel {
         requestProfile();
     }
 
-    public void saveProfile(String displayName, String statusText) {
+    public void saveProfile(String displayName, String statusText, String avatarUrl) {
         if (Boolean.TRUE.equals(saving.getValue())) {
             return;
         }
@@ -130,9 +138,11 @@ public class UserProfileViewModel extends AndroidViewModel {
         saveError.setValue(null);
         saveCompleted.setValue(false);
 
+        String normalizedAvatar = avatarUrl == null ? "" : avatarUrl.trim();
         conversationRepository.updateCurrentUser(
                 displayName,
                 statusText,
+                normalizedAvatar.isEmpty() ? null : normalizedAvatar,
                 new ConversationRepository.UserCallback() {
                     @Override
                     public void onSuccess(UserDto user) {
@@ -148,6 +158,72 @@ public class UserProfileViewModel extends AndroidViewModel {
                     }
                 }
         );
+    }
+
+    public void uploadAvatarImage(Uri uri) {
+        if (uri == null || Boolean.TRUE.equals(saving.getValue())) {
+            return;
+        }
+        UserDto current = profile.getValue();
+        if (current == null) {
+            return;
+        }
+        saving.setValue(true);
+        saveError.setValue(null);
+        saveCompleted.setValue(false);
+
+        uploadExecutor.execute(() -> {
+            MediaUploadFile mediaFile;
+            try {
+                mediaFile = MediaUploadFile.from(
+                        getApplication().getContentResolver(),
+                        uri
+                );
+            } catch (IOException | IllegalArgumentException | SecurityException error) {
+                saving.postValue(false);
+                saveError.postValue(error);
+                return;
+            }
+            conversationRepository.uploadMedia(
+                    mediaFile,
+                    new ConversationRepository.MediaUploadCallback() {
+                        @Override
+                        public void onSuccess(MediaUploadResponseDto uploaded) {
+                            conversationRepository.updateCurrentUser(
+                                    current.displayName,
+                                    current.statusText,
+                                    uploaded.url,
+                                    new ConversationRepository.UserCallback() {
+                                        @Override
+                                        public void onSuccess(UserDto user) {
+                                            saving.postValue(false);
+                                            profile.postValue(user);
+                                            saveCompleted.postValue(true);
+                                        }
+
+                                        @Override
+                                        public void onError(Throwable error) {
+                                            saving.postValue(false);
+                                            saveError.postValue(error);
+                                        }
+                                    }
+                            );
+                        }
+
+                        @Override
+                        public void onError(Throwable error) {
+                            saving.postValue(false);
+                            saveError.postValue(error);
+                        }
+                    }
+            );
+        });
+    }
+
+    @Override
+    protected void onCleared() {
+        uploadExecutor.shutdownNow();
+        super.onCleared();
     }
 
     public void consumeSaveError() {

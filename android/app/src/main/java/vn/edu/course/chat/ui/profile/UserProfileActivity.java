@@ -9,11 +9,14 @@ import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -30,6 +33,7 @@ import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 import vn.edu.course.chat.session.AppPreferences;
+import vn.edu.course.chat.ui.AvatarLoader;
 import vn.edu.course.chat.ui.BottomNavHelper;
 import vn.edu.course.chat.ui.SystemBarInsets;
 import vn.edu.course.chat.ui.auth.AuthActivity;
@@ -40,11 +44,15 @@ public class UserProfileActivity extends AppCompatActivity {
     private UserProfileViewModel profileViewModel;
     private AppPreferences appPreferences;
     private TextInputLayout displayNameLayout;
+    private TextInputLayout avatarUrlLayout;
     private EditText displayNameInput;
     private EditText statusInput;
+    private EditText avatarUrlInput;
     private TextView phoneValue;
     private TextView identityName;
     private TextView avatarInitials;
+    private ImageView avatarImage;
+    private ActivityResultLauncher<String> avatarPicker;
     private TextView languageValue;
     private TextView soundValue;
     private View profileForm;
@@ -66,11 +74,22 @@ public class UserProfileActivity extends AppCompatActivity {
         appPreferences = ((ChatApp) getApplication()).getAppPreferences();
 
         displayNameLayout = findViewById(R.id.profile_display_name_layout);
+        avatarUrlLayout = findViewById(R.id.profile_avatar_url_layout);
         displayNameInput = findViewById(R.id.profile_display_name_input);
         statusInput = findViewById(R.id.profile_status_input);
+        avatarUrlInput = findViewById(R.id.profile_avatar_url_input);
         phoneValue = findViewById(R.id.profile_phone_value);
         identityName = findViewById(R.id.profile_identity_name);
         avatarInitials = findViewById(R.id.profile_avatar_initials);
+        avatarImage = findViewById(R.id.profile_avatar_image);
+        avatarPicker = registerForActivityResult(
+                new ActivityResultContracts.GetContent(),
+                uri -> {
+                    if (uri != null) {
+                        profileViewModel.uploadAvatarImage(uri);
+                    }
+                }
+        );
         languageValue = findViewById(R.id.settings_language_value);
         soundValue = findViewById(R.id.settings_sound_value);
         editForm = findViewById(R.id.profile_edit_form);
@@ -94,6 +113,8 @@ public class UserProfileActivity extends AppCompatActivity {
         retryButton.setOnClickListener(view -> profileViewModel.retryLoadProfile());
         findViewById(R.id.profile_edit_button).setOnClickListener(view ->
                 profileViewModel.toggleEditFormVisible());
+        findViewById(R.id.profile_avatar_container).setOnClickListener(view ->
+                avatarPicker.launch("image/*"));
         findViewById(R.id.settings_personal_row).setOnClickListener(view ->
                 profileViewModel.toggleEditFormVisible());
         findViewById(R.id.profile_qr_button).setOnClickListener(view -> showContactCardDialog());
@@ -391,23 +412,34 @@ public class UserProfileActivity extends AppCompatActivity {
 
     private void saveProfile() {
         displayNameLayout.setError(null);
+        avatarUrlLayout.setError(null);
         String displayName = displayNameInput.getText().toString().trim();
         if (displayName.isEmpty()) {
             displayNameLayout.setError(getString(R.string.profile_name_required));
             return;
         }
+        String avatarUrl = avatarUrlInput.getText() == null
+                ? ""
+                : avatarUrlInput.getText().toString().trim();
+        if (!AvatarLoader.isValidAvatarUrl(avatarUrl)) {
+            avatarUrlLayout.setError(getString(R.string.profile_avatar_url_invalid));
+            return;
+        }
         String statusText = statusInput.getText().toString().trim();
-        profileViewModel.saveProfile(displayName, statusText);
+        profileViewModel.saveProfile(displayName, statusText, avatarUrl);
     }
 
     private void showProfile(UserDto user) {
         if (user != null) {
             identityName.setText(user.displayName);
             avatarInitials.setText(ConversationTitle.getInitials(user.displayName));
+            ((ChatApp) getApplication()).getAvatarLoader()
+                    .loadAvatar(user.avatarUrl, avatarImage, avatarInitials);
             phoneValue.setText(user.phone);
             if (!preserveDraftInputs) {
                 displayNameInput.setText(user.displayName);
                 statusInput.setText(user.statusText == null ? "" : user.statusText);
+                avatarUrlInput.setText(user.avatarUrl == null ? "" : user.avatarUrl);
             } else {
                 preserveDraftInputs = false;
             }
@@ -438,6 +470,7 @@ public class UserProfileActivity extends AppCompatActivity {
         logoutButton.setEnabled(!saving);
         displayNameInput.setEnabled(hasProfile && !saving);
         statusInput.setEnabled(hasProfile && !saving);
+        avatarUrlInput.setEnabled(hasProfile && !saving);
         retryButton.setEnabled(!loading);
     }
 

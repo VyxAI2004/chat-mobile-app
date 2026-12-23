@@ -11,6 +11,7 @@ import vn.edu.course.chat.data.repository.AuthRepository;
 import vn.edu.course.chat.data.repository.ConversationRepository;
 import vn.edu.course.chat.session.AppPreferences;
 import vn.edu.course.chat.session.TokenStore;
+import vn.edu.course.chat.ui.AvatarLoader;
 
 public class ChatApp extends Application {
     private ApiService apiService;
@@ -18,6 +19,7 @@ public class ChatApp extends Application {
     private ConversationRepository conversationRepository;
     private TokenStore tokenStore;
     private AppPreferences appPreferences;
+    private AvatarLoader avatarLoader;
 
     @Override
     public void onCreate() {
@@ -28,6 +30,7 @@ public class ChatApp extends Application {
         apiService = ApiClient.create(BuildConfig.BASE_URL, tokenStore);
         authRepository = new AuthRepository(apiService, tokenStore);
         conversationRepository = new ConversationRepository(apiService);
+        avatarLoader = new AvatarLoader(this, apiService);
     }
 
     public ApiService getApiService() {
@@ -48,6 +51,10 @@ public class ChatApp extends Application {
 
     public AppPreferences getAppPreferences() {
         return appPreferences;
+    }
+
+    public AvatarLoader getAvatarLoader() {
+        return avatarLoader;
     }
 
     public boolean hasStoredSession() throws GeneralSecurityException, IOException {

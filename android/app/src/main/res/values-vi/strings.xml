@@ -101,6 +101,10 @@
     <string name="contacts">Danh bạ</string>
     <string name="profile">Hồ sơ cá nhân</string>
     <string name="profile_avatar_placeholder">?</string>
+    <string name="profile_avatar_description">Ảnh đại diện</string>
+    <string name="profile_pick_avatar">Đổi ảnh đại diện</string>
+    <string name="profile_avatar_url_hint">Đường dẫn ảnh đại diện (https://...)</string>
+    <string name="profile_avatar_url_invalid">Vui lòng nhập URL ảnh hợp lệ bắt đầu bằng http:// hoặc https://.</string>
     <string name="profile_display_name">Tên hiển thị</string>
     <string name="profile_status">Trạng thái</string>
     <string name="profile_status_hint">Bạn đang nghĩ gì?</string>

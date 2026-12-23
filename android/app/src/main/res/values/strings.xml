@@ -101,6 +101,10 @@
     <string name="contacts">Contacts</string>
     <string name="profile">Profile</string>
     <string name="profile_avatar_placeholder">?</string>
+    <string name="profile_avatar_description">Profile photo</string>
+    <string name="profile_pick_avatar">Change profile photo</string>
+    <string name="profile_avatar_url_hint">Avatar image URL (https://...)</string>
+    <string name="profile_avatar_url_invalid">Enter a valid image URL starting with http:// or https://.</string>
     <string name="profile_display_name">Display name</string>
     <string name="profile_status">Status</string>
     <string name="profile_status_hint">What’s on your mind?</string>

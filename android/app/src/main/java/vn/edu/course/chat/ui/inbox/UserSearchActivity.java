@@ -226,6 +226,9 @@ public class UserSearchActivity extends AppCompatActivity {
         if (result.peerPhone != null) {
             intent.putExtra(ChatActivity.EXTRA_PEER_PHONE, result.peerPhone);
         }
+        if (result.peerAvatarUrl != null) {
+            intent.putExtra(ChatActivity.EXTRA_PEER_AVATAR_URL, result.peerAvatarUrl);
+        }
         startActivity(intent);
         finish();
     }

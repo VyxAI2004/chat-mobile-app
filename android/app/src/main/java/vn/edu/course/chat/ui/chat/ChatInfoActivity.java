@@ -8,6 +8,7 @@ import android.text.TextWatcher;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -21,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.Collections;
 import java.util.List;
 
+import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.ui.SystemBarInsets;
@@ -31,6 +33,7 @@ public class ChatInfoActivity extends AppCompatActivity {
     public static final String EXTRA_CONVERSATION_TITLE = "conversation_title";
     public static final String EXTRA_CONVERSATION_TYPE = "conversation_type";
     public static final String EXTRA_PEER_PHONE = "peer_phone";
+    public static final String EXTRA_PEER_AVATAR_URL = "peer_avatar_url";
 
     public static final String RESULT_SCROLL_TO_MESSAGE_ID = "scroll_to_message_id";
     public static final String RESULT_REQUEST_REFRESH = "request_refresh";
@@ -69,9 +72,13 @@ public class ChatInfoActivity extends AppCompatActivity {
                 : conversationTitle.trim();
 
         TextView avatarView = findViewById(R.id.chat_info_avatar);
+        ImageView avatarImageView = findViewById(R.id.chat_info_avatar_image);
         TextView nameView = findViewById(R.id.chat_info_name);
         TextView subtitleView = findViewById(R.id.chat_info_subtitle);
         avatarView.setText(ConversationTitle.getInitials(displayTitle));
+        String peerAvatarUrl = getIntent().getStringExtra(EXTRA_PEER_AVATAR_URL);
+        ((ChatApp) getApplication()).getAvatarLoader()
+                .loadAvatar(peerAvatarUrl, avatarImageView, avatarView);
         nameView.setText(displayTitle);
         if (!groupConversation && peerPhone != null && !peerPhone.trim().isEmpty()) {
             subtitleView.setText(peerPhone.trim());

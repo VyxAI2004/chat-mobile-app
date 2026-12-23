@@ -175,7 +175,8 @@ public class UserSearchViewModel extends AndroidViewModel {
                                         conversation.id,
                                         user.displayName,
                                         "DIRECT",
-                                        user.phone
+                                        user.phone,
+                                        user.avatarUrl
                                 )
                         );
                     }
@@ -213,6 +214,7 @@ public class UserSearchViewModel extends AndroidViewModel {
                                         conversation.id,
                                         conversationTitle,
                                         "GROUP",
+                                        null,
                                         null
                                 )
                         );
@@ -290,12 +292,20 @@ public class UserSearchViewModel extends AndroidViewModel {
         public final String title;
         public final String type;
         public final String peerPhone;
+        public final String peerAvatarUrl;
 
-        OpenConversation(String conversationId, String title, String type, String peerPhone) {
+        OpenConversation(
+                String conversationId,
+                String title,
+                String type,
+                String peerPhone,
+                String peerAvatarUrl
+        ) {
             this.conversationId = conversationId;
             this.title = title;
             this.type = type;
             this.peerPhone = peerPhone;
+            this.peerAvatarUrl = peerAvatarUrl;
         }
     }
 }

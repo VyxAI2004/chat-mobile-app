@@ -19,6 +19,7 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -60,11 +61,13 @@ public class ChatActivity extends AppCompatActivity {
     public static final String EXTRA_CONVERSATION_TITLE = "conversation_title";
     public static final String EXTRA_CONVERSATION_TYPE = "conversation_type";
     public static final String EXTRA_PEER_PHONE = "peer_phone";
+    public static final String EXTRA_PEER_AVATAR_URL = "peer_avatar_url";
 
     private ChatViewModel chatViewModel;
     private String currentConversationId;
     private String currentConversationTitle;
     private String peerPhone;
+    private String peerAvatarUrl;
     private boolean groupConversation;
     private MessageAdapter messageAdapter;
     private ProgressBar progressBar;
@@ -103,6 +106,7 @@ public class ChatActivity extends AppCompatActivity {
         }
         currentConversationId = conversationId;
         peerPhone = getIntent().getStringExtra(EXTRA_PEER_PHONE);
+        peerAvatarUrl = getIntent().getStringExtra(EXTRA_PEER_AVATAR_URL);
 
         TextView title = findViewById(R.id.chat_title);
         String conversationTitle = getIntent().getStringExtra(EXTRA_CONVERSATION_TITLE);
@@ -124,7 +128,10 @@ public class ChatActivity extends AppCompatActivity {
         }
         currentConversationTitle = title.getText().toString();
         TextView chatAvatar = findViewById(R.id.chat_avatar_initials);
+        ImageView chatAvatarImage = findViewById(R.id.chat_avatar_image);
         chatAvatar.setText(ConversationTitle.getInitials(title.getText().toString()));
+        ((ChatApp) getApplication()).getAvatarLoader()
+                .loadAvatar(peerAvatarUrl, chatAvatarImage, chatAvatar);
 
         findViewById(R.id.chat_back_button).setOnClickListener(view -> finish());
         progressBar = findViewById(R.id.chat_progress);
@@ -361,6 +368,9 @@ public class ChatActivity extends AppCompatActivity {
         );
         if (peerPhone != null) {
             intent.putExtra(ChatInfoActivity.EXTRA_PEER_PHONE, peerPhone);
+        }
+        if (peerAvatarUrl != null) {
+            intent.putExtra(ChatInfoActivity.EXTRA_PEER_AVATAR_URL, peerAvatarUrl);
         }
         chatInfoLauncher.launch(intent);
     }

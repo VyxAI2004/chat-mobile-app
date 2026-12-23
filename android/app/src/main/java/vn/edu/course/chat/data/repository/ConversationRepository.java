@@ -169,9 +169,18 @@ public final class ConversationRepository {
             String statusText,
             UserCallback callback
     ) {
+        updateCurrentUser(displayName, statusText, null, callback);
+    }
+
+    public void updateCurrentUser(
+            String displayName,
+            String statusText,
+            String avatarUrl,
+            UserCallback callback
+    ) {
         Objects.requireNonNull(callback, "callback");
         UpdateUserProfileRequestDto request =
-                new UpdateUserProfileRequestDto(displayName, statusText);
+                new UpdateUserProfileRequestDto(displayName, statusText, avatarUrl);
         apiService.updateCurrentUser(request).enqueue(new Callback<UserDto>() {
             @Override
             public void onResponse(Call<UserDto> call, Response<UserDto> response) {
@@ -561,8 +570,46 @@ public final class ConversationRepository {
         void onError(Throwable error);
     }
 
+    public void uploadMedia(
+            MediaUploadFile mediaFile,
+            MediaUploadCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        apiService.uploadMedia(mediaFile.part).enqueue(new Callback<MediaUploadResponseDto>() {
+            @Override
+            public void onResponse(
+                    Call<MediaUploadResponseDto> call,
+                    Response<MediaUploadResponseDto> response
+            ) {
+                if (!response.isSuccessful()) {
+                    callback.onError(new HttpException(response));
+                    return;
+                }
+                MediaUploadResponseDto body = response.body();
+                if (body == null || body.url == null || body.url.trim().isEmpty()) {
+                    callback.onError(
+                            new IllegalStateException("Media upload response is incomplete.")
+                    );
+                    return;
+                }
+                callback.onSuccess(body);
+            }
+
+            @Override
+            public void onFailure(Call<MediaUploadResponseDto> call, Throwable error) {
+                callback.onError(error);
+            }
+        });
+    }
+
     public interface ActionCallback {
         void onSuccess();
+
+        void onError(Throwable error);
+    }
+
+    public interface MediaUploadCallback {
+        void onSuccess(MediaUploadResponseDto response);
 
         void onError(Throwable error);
     }

@@ -3,6 +3,7 @@ package vn.edu.course.chat.ui.inbox;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -16,6 +17,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
+import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.data.remote.dto.MessagePreviewDto;
@@ -67,6 +69,7 @@ public final class ConversationAdapter
 
     static final class ConversationViewHolder extends RecyclerView.ViewHolder {
         private final TextView avatarInitials;
+        private final ImageView avatarImage;
         private final View onlineDot;
         private final TextView title;
         private final TextView preview;
@@ -76,6 +79,7 @@ public final class ConversationAdapter
         ConversationViewHolder(@NonNull View itemView) {
             super(itemView);
             avatarInitials = itemView.findViewById(R.id.conversation_avatar_initials);
+            avatarImage = itemView.findViewById(R.id.conversation_avatar_image);
             onlineDot = itemView.findViewById(R.id.conversation_online_dot);
             title = itemView.findViewById(R.id.conversation_title);
             preview = itemView.findViewById(R.id.conversation_preview);
@@ -90,6 +94,10 @@ public final class ConversationAdapter
                     itemView.getContext().getString(R.string.conversation_untitled_group)
             );
             avatarInitials.setText(ConversationTitle.getInitials(conversationName));
+            String avatarUrl = conversation.peerUser != null ? conversation.peerUser.avatarUrl : null;
+            ((ChatApp) itemView.getContext().getApplicationContext())
+                    .getAvatarLoader()
+                    .loadAvatar(avatarUrl, avatarImage, avatarInitials);
             onlineDot.setVisibility(
                     "GROUP".equals(conversation.type) ? View.GONE : View.VISIBLE
             );

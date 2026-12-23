@@ -10,18 +10,31 @@
     android:orientation="horizontal"
     android:padding="16dp">
 
-    <TextView
-        android:id="@+id/user_avatar_initials"
+    <FrameLayout
         android:layout_width="48dp"
         android:layout_height="48dp"
-        android:layout_marginEnd="12dp"
-        android:background="@drawable/bg_conversation_avatar"
-        android:fontFamily="@font/be_vietnam_pro"
-        android:gravity="center"
-        android:importantForAccessibility="no"
-        android:textColor="?attr/colorOnPrimaryContainer"
-        android:textSize="16sp"
-        android:textStyle="bold" />
+        android:layout_marginEnd="12dp">
+
+        <TextView
+            android:id="@+id/user_avatar_initials"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="@drawable/bg_conversation_avatar"
+            android:fontFamily="@font/be_vietnam_pro"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:textColor="?attr/colorOnPrimaryContainer"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <ImageView
+            android:id="@+id/user_avatar_image"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@null"
+            android:scaleType="centerCrop"
+            android:visibility="gone" />
+    </FrameLayout>
 
     <LinearLayout
         android:layout_width="0dp"

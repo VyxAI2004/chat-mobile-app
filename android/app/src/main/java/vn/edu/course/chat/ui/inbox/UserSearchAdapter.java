@@ -4,6 +4,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -16,6 +17,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 
@@ -72,6 +74,7 @@ public final class UserSearchAdapter
 
     static final class UserViewHolder extends RecyclerView.ViewHolder {
         private final TextView avatarInitials;
+        private final ImageView avatarImage;
         private final TextView displayName;
         private final TextView phone;
         private final MaterialButton chatButton;
@@ -80,6 +83,7 @@ public final class UserSearchAdapter
         UserViewHolder(@NonNull View itemView) {
             super(itemView);
             avatarInitials = itemView.findViewById(R.id.user_avatar_initials);
+            avatarImage = itemView.findViewById(R.id.user_avatar_image);
             displayName = itemView.findViewById(R.id.user_display_name);
             phone = itemView.findViewById(R.id.user_phone);
             chatButton = itemView.findViewById(R.id.user_chat_button);
@@ -88,6 +92,9 @@ public final class UserSearchAdapter
 
         void bind(UserDto user, boolean selectionMode, boolean isSelected) {
             avatarInitials.setText(ConversationTitle.getInitials(user.displayName));
+            ((ChatApp) itemView.getContext().getApplicationContext())
+                    .getAvatarLoader()
+                    .loadAvatar(user.avatarUrl, avatarImage, avatarInitials);
             chatButton.setContentDescription(user.displayName);
             displayName.setText(user.displayName);
             if (user.phone == null || user.phone.trim().isEmpty()) {

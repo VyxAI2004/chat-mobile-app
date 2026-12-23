@@ -270,6 +270,9 @@ public class MainActivity extends AppCompatActivity {
         if (conversation.peerUser != null && conversation.peerUser.phone != null) {
             intent.putExtra(ChatActivity.EXTRA_PEER_PHONE, conversation.peerUser.phone);
         }
+        if (conversation.peerUser != null && conversation.peerUser.avatarUrl != null) {
+            intent.putExtra(ChatActivity.EXTRA_PEER_AVATAR_URL, conversation.peerUser.avatarUrl);
+        }
         intent.putExtra(
                 ChatActivity.EXTRA_CONVERSATION_TITLE,
                 ConversationTitle.getTitle(

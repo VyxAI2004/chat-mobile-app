@@ -3,6 +3,7 @@ package vn.edu.course.chat.ui.inbox;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -11,6 +12,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import java.util.ArrayList;
 import java.util.List;
 
+import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 
@@ -54,11 +56,13 @@ public final class ActiveFriendAdapter
 
     static final class ActiveFriendViewHolder extends RecyclerView.ViewHolder {
         private final TextView avatar;
+        private final ImageView avatarImage;
         private final TextView name;
 
         ActiveFriendViewHolder(@NonNull View itemView) {
             super(itemView);
             avatar = itemView.findViewById(R.id.active_friend_avatar);
+            avatarImage = itemView.findViewById(R.id.active_friend_avatar_image);
             name = itemView.findViewById(R.id.active_friend_name);
         }
 
@@ -69,6 +73,10 @@ public final class ActiveFriendAdapter
                     itemView.getContext().getString(R.string.conversation_untitled_group)
             );
             avatar.setText(ConversationTitle.getInitials(friendName));
+            String avatarUrl = conversation.peerUser != null ? conversation.peerUser.avatarUrl : null;
+            ((ChatApp) itemView.getContext().getApplicationContext())
+                    .getAvatarLoader()
+                    .loadAvatar(avatarUrl, avatarImage, avatar);
             name.setText(friendName);
         }
     }

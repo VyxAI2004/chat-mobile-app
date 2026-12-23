@@ -57,17 +57,30 @@
                 android:paddingTop="8dp"
                 android:paddingBottom="16dp">
 
-                <TextView
-                    android:id="@+id/chat_info_avatar"
+                <FrameLayout
                     android:layout_width="84dp"
-                    android:layout_height="84dp"
-                    android:background="@drawable/bg_conversation_avatar"
-                    android:fontFamily="@font/be_vietnam_pro"
-                    android:gravity="center"
-                    android:importantForAccessibility="no"
-                    android:textColor="?attr/colorOnPrimaryContainer"
-                    android:textSize="28sp"
-                    android:textStyle="bold" />
+                    android:layout_height="84dp">
+
+                    <TextView
+                        android:id="@+id/chat_info_avatar"
+                        android:layout_width="84dp"
+                        android:layout_height="84dp"
+                        android:background="@drawable/bg_conversation_avatar"
+                        android:fontFamily="@font/be_vietnam_pro"
+                        android:gravity="center"
+                        android:importantForAccessibility="no"
+                        android:textColor="?attr/colorOnPrimaryContainer"
+                        android:textSize="28sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/chat_info_avatar_image"
+                        android:layout_width="84dp"
+                        android:layout_height="84dp"
+                        android:contentDescription="@null"
+                        android:scaleType="centerCrop"
+                        android:visibility="gone" />
+                </FrameLayout>
 
                 <TextView
                     android:id="@+id/chat_info_name"
