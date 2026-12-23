@@ -11,10 +11,16 @@ public final class AppPreferences {
     private static final String KEY_DARK_MODE = "dark_mode";
     private static final String KEY_DARK_MODE_SET = "dark_mode_set";
     private static final String KEY_LANGUAGE_TAG = "language_tag";
+    private static final String KEY_READ_RECEIPTS = "read_receipts_enabled";
+    private static final String KEY_NOTIFICATIONS = "notifications_enabled";
+    private static final String KEY_NOTIFICATION_SOUND = "notification_sound_mode";
+    private static final String KEY_SHOW_ACTIVITY = "show_activity_enabled";
 
     public static final String LANGUAGE_SYSTEM = "";
     public static final String LANGUAGE_VI = "vi";
     public static final String LANGUAGE_EN = "en";
+    public static final String SOUND_DEFAULT = "default";
+    public static final String SOUND_SILENT = "silent";
 
     private final SharedPreferences preferences;
 
@@ -53,6 +59,43 @@ public final class AppPreferences {
                 .putString(KEY_LANGUAGE_TAG, normalized)
                 .apply();
         applyLanguage(normalized);
+    }
+
+    public boolean isReadReceiptsEnabled() {
+        return preferences.getBoolean(KEY_READ_RECEIPTS, true);
+    }
+
+    public void setReadReceiptsEnabled(boolean enabled) {
+        preferences.edit().putBoolean(KEY_READ_RECEIPTS, enabled).apply();
+    }
+
+    public boolean isNotificationsEnabled() {
+        return preferences.getBoolean(KEY_NOTIFICATIONS, true);
+    }
+
+    public void setNotificationsEnabled(boolean enabled) {
+        preferences.edit().putBoolean(KEY_NOTIFICATIONS, enabled).apply();
+    }
+
+    public String getNotificationSoundMode() {
+        return preferences.getString(KEY_NOTIFICATION_SOUND, SOUND_DEFAULT);
+    }
+
+    public void setNotificationSoundMode(String mode) {
+        String normalized = SOUND_SILENT.equals(mode) ? SOUND_SILENT : SOUND_DEFAULT;
+        preferences.edit().putString(KEY_NOTIFICATION_SOUND, normalized).apply();
+    }
+
+    public boolean shouldPlayNotificationSound() {
+        return isNotificationsEnabled() && !SOUND_SILENT.equals(getNotificationSoundMode());
+    }
+
+    public boolean isShowActivityEnabled() {
+        return preferences.getBoolean(KEY_SHOW_ACTIVITY, true);
+    }
+
+    public void setShowActivityEnabled(boolean enabled) {
+        preferences.edit().putBoolean(KEY_SHOW_ACTIVITY, enabled).apply();
     }
 
     public void applySavedSettings() {

@@ -6,6 +6,9 @@ public class ConversationPeerDto {
     @SerializedName("id")
     public String id;
 
+    @SerializedName("phone")
+    public String phone;
+
     @SerializedName("display_name")
     public String displayName;
 

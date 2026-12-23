@@ -9,6 +9,7 @@ import retrofit2.HttpException;
 import retrofit2.Response;
 import vn.edu.course.chat.data.remote.ApiService;
 import vn.edu.course.chat.data.remote.MediaUploadFile;
+import vn.edu.course.chat.data.remote.dto.ChangePasswordRequestDto;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
 import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
@@ -191,6 +192,31 @@ public final class ConversationRepository {
 
             @Override
             public void onFailure(Call<UserDto> call, Throwable error) {
+                callback.onError(error);
+            }
+        });
+    }
+
+    public void changePassword(
+            String currentPassword,
+            String newPassword,
+            ActionCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        ChangePasswordRequestDto request =
+                new ChangePasswordRequestDto(currentPassword, newPassword);
+        apiService.changePassword(request).enqueue(new Callback<Void>() {
+            @Override
+            public void onResponse(Call<Void> call, Response<Void> response) {
+                if (!response.isSuccessful()) {
+                    callback.onError(new HttpException(response));
+                    return;
+                }
+                callback.onSuccess();
+            }
+
+            @Override
+            public void onFailure(Call<Void> call, Throwable error) {
                 callback.onError(error);
             }
         });
@@ -531,6 +557,12 @@ public final class ConversationRepository {
 
     public interface MessageCallback {
         void onSuccess(MessageDto message);
+
+        void onError(Throwable error);
+    }
+
+    public interface ActionCallback {
+        void onSuccess();
 
         void onError(Throwable error);
     }

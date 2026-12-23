@@ -20,6 +20,9 @@ public class UserProfileViewModel extends AndroidViewModel {
     private final MutableLiveData<Throwable> saveError = new MutableLiveData<>();
     private final MutableLiveData<Boolean> saveCompleted = new MutableLiveData<>(false);
     private final MutableLiveData<Boolean> editFormVisible = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> changingPassword = new MutableLiveData<>(false);
+    private final MutableLiveData<Throwable> passwordChangeError = new MutableLiveData<>();
+    private final MutableLiveData<Boolean> passwordChanged = new MutableLiveData<>(false);
 
     public UserProfileViewModel(@NonNull Application application) {
         super(application);
@@ -52,6 +55,52 @@ public class UserProfileViewModel extends AndroidViewModel {
 
     public LiveData<Boolean> getEditFormVisible() {
         return editFormVisible;
+    }
+
+    public LiveData<Boolean> getChangingPassword() {
+        return changingPassword;
+    }
+
+    public LiveData<Throwable> getPasswordChangeError() {
+        return passwordChangeError;
+    }
+
+    public LiveData<Boolean> getPasswordChanged() {
+        return passwordChanged;
+    }
+
+    public void consumePasswordChangeError() {
+        passwordChangeError.setValue(null);
+    }
+
+    public void consumePasswordChanged() {
+        passwordChanged.setValue(false);
+    }
+
+    public void changePassword(String currentPassword, String newPassword) {
+        if (Boolean.TRUE.equals(changingPassword.getValue())) {
+            return;
+        }
+        changingPassword.setValue(true);
+        passwordChangeError.setValue(null);
+        passwordChanged.setValue(false);
+        conversationRepository.changePassword(
+                currentPassword,
+                newPassword,
+                new ConversationRepository.ActionCallback() {
+                    @Override
+                    public void onSuccess() {
+                        changingPassword.postValue(false);
+                        passwordChanged.postValue(true);
+                    }
+
+                    @Override
+                    public void onError(Throwable error) {
+                        changingPassword.postValue(false);
+                        passwordChangeError.postValue(error);
+                    }
+                }
+        );
     }
 
     public void toggleEditFormVisible() {

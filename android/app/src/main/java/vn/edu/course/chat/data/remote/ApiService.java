@@ -15,6 +15,7 @@ import retrofit2.http.Path;
 import retrofit2.http.Query;
 import retrofit2.http.Streaming;
 import vn.edu.course.chat.data.remote.dto.AuthResponseDto;
+import vn.edu.course.chat.data.remote.dto.ChangePasswordRequestDto;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
 import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
@@ -88,4 +89,7 @@ public interface ApiService {
 
     @PATCH("api/users/me")
     Call<UserDto> updateCurrentUser(@Body UpdateUserProfileRequestDto request);
+
+    @POST("api/users/me/password")
+    Call<Void> changePassword(@Body ChangePasswordRequestDto request);
 }

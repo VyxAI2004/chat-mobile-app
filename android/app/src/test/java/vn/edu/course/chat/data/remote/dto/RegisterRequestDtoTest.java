@@ -61,4 +61,22 @@ public class RegisterRequestDtoTest {
         assertEquals(106.7009, json.get("longitude").getAsDouble(), 0.0001);
         assertNull(json.get("media_url"));
     }
+
+    @Test
+    public void serializesChangePasswordAndDeserializesPeerPhone() {
+        ChangePasswordRequestDto request = new ChangePasswordRequestDto(
+                "oldsecret123",
+                "newsecret456"
+        );
+        JsonObject json = gson.toJsonTree(request).getAsJsonObject();
+        assertEquals("oldsecret123", json.get("current_password").getAsString());
+        assertEquals("newsecret456", json.get("new_password").getAsString());
+
+        ConversationPeerDto peer = gson.fromJson(
+                "{\"id\":\"u1\",\"phone\":\"0912345678\",\"display_name\":\"Minh Anh\"}",
+                ConversationPeerDto.class
+        );
+        assertEquals("0912345678", peer.phone);
+        assertEquals("Minh Anh", peer.displayName);
+    }
 }
