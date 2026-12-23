@@ -163,6 +163,8 @@
     <string name="logout_device">Log out of this device</string>
     <string name="settings_sound_silent">Silent</string>
     <string name="change_password_title">Change password</string>
+    <string name="edit_profile_title">Edit profile</string>
+    <string name="update_password">Update password</string>
     <string name="current_password_hint">Current password</string>
     <string name="new_password_hint">New password (min 8 chars)</string>
     <string name="confirm_password_hint">Confirm new password</string>

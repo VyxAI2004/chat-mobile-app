@@ -163,6 +163,8 @@
     <string name="logout_device">Đăng xuất khỏi thiết bị</string>
     <string name="settings_sound_silent">Im lặng</string>
     <string name="change_password_title">Đổi mật khẩu</string>
+    <string name="edit_profile_title">Chỉnh sửa hồ sơ</string>
+    <string name="update_password">Cập nhật mật khẩu</string>
     <string name="current_password_hint">Mật khẩu hiện tại</string>
     <string name="new_password_hint">Mật khẩu mới (tối thiểu 8 ký tự)</string>
     <string name="confirm_password_hint">Nhập lại mật khẩu mới</string>

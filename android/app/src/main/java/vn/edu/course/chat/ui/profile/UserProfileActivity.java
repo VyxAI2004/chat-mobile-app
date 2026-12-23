@@ -5,12 +5,9 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
-import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -23,8 +20,6 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.google.android.material.switchmaterial.SwitchMaterial;
-import com.google.android.material.textfield.TextInputEditText;
-import com.google.android.material.textfield.TextInputLayout;
 
 import java.io.IOException;
 
@@ -33,36 +28,27 @@ import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 import vn.edu.course.chat.session.AppPreferences;
-import vn.edu.course.chat.ui.AvatarLoader;
 import vn.edu.course.chat.ui.BottomNavHelper;
 import vn.edu.course.chat.ui.SystemBarInsets;
 import vn.edu.course.chat.ui.auth.AuthActivity;
-import vn.edu.course.chat.ui.auth.AuthInputValidator;
 import vn.edu.course.chat.ui.inbox.ConversationTitle;
 
 public class UserProfileActivity extends AppCompatActivity {
     private UserProfileViewModel profileViewModel;
     private AppPreferences appPreferences;
-    private TextInputLayout displayNameLayout;
-    private TextInputLayout avatarUrlLayout;
-    private EditText displayNameInput;
-    private EditText statusInput;
-    private EditText avatarUrlInput;
     private TextView phoneValue;
     private TextView identityName;
     private TextView avatarInitials;
     private ImageView avatarImage;
-    private ActivityResultLauncher<String> avatarPicker;
     private TextView languageValue;
     private TextView soundValue;
     private View profileForm;
-    private View editForm;
     private View errorPanel;
     private ProgressBar progressBar;
-    private Button saveButton;
     private Button logoutButton;
     private Button retryButton;
-    private boolean preserveDraftInputs;
+    private ActivityResultLauncher<String> avatarPicker;
+    private ActivityResultLauncher<Intent> editProfileLauncher;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -70,29 +56,14 @@ public class UserProfileActivity extends AppCompatActivity {
         setContentView(R.layout.activity_user_profile);
         SystemBarInsets.applyTopInset(findViewById(R.id.profile_header));
 
-        preserveDraftInputs = savedInstanceState != null;
         appPreferences = ((ChatApp) getApplication()).getAppPreferences();
 
-        displayNameLayout = findViewById(R.id.profile_display_name_layout);
-        avatarUrlLayout = findViewById(R.id.profile_avatar_url_layout);
-        displayNameInput = findViewById(R.id.profile_display_name_input);
-        statusInput = findViewById(R.id.profile_status_input);
-        avatarUrlInput = findViewById(R.id.profile_avatar_url_input);
         phoneValue = findViewById(R.id.profile_phone_value);
         identityName = findViewById(R.id.profile_identity_name);
         avatarInitials = findViewById(R.id.profile_avatar_initials);
         avatarImage = findViewById(R.id.profile_avatar_image);
-        avatarPicker = registerForActivityResult(
-                new ActivityResultContracts.GetContent(),
-                uri -> {
-                    if (uri != null) {
-                        profileViewModel.uploadAvatarImage(uri);
-                    }
-                }
-        );
         languageValue = findViewById(R.id.settings_language_value);
         soundValue = findViewById(R.id.settings_sound_value);
-        editForm = findViewById(R.id.profile_edit_form);
         BottomNavHelper.attach(
                 this,
                 findViewById(R.id.profile_bottom_nav),
@@ -101,25 +72,40 @@ public class UserProfileActivity extends AppCompatActivity {
         profileForm = findViewById(R.id.profile_form);
         errorPanel = findViewById(R.id.profile_error_panel);
         progressBar = findViewById(R.id.profile_progress);
-        saveButton = findViewById(R.id.profile_save_button);
         logoutButton = findViewById(R.id.profile_logout_button);
         retryButton = findViewById(R.id.profile_retry_button);
 
         profileViewModel = new ViewModelProvider(this).get(UserProfileViewModel.class);
 
+        avatarPicker = registerForActivityResult(
+                new ActivityResultContracts.GetContent(),
+                uri -> {
+                    if (uri != null) {
+                        profileViewModel.uploadAvatarImage(uri);
+                    }
+                }
+        );
+        editProfileLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK) {
+                        profileViewModel.retryLoadProfile();
+                    }
+                }
+        );
+
         findViewById(R.id.profile_back_button).setOnClickListener(view -> finish());
-        saveButton.setOnClickListener(view -> saveProfile());
         logoutButton.setOnClickListener(view -> confirmLogout());
         retryButton.setOnClickListener(view -> profileViewModel.retryLoadProfile());
         findViewById(R.id.profile_edit_button).setOnClickListener(view ->
-                profileViewModel.toggleEditFormVisible());
+                openEditProfile(false));
         findViewById(R.id.profile_avatar_container).setOnClickListener(view ->
                 avatarPicker.launch("image/*"));
         findViewById(R.id.settings_personal_row).setOnClickListener(view ->
-                profileViewModel.toggleEditFormVisible());
-        findViewById(R.id.profile_qr_button).setOnClickListener(view -> showContactCardDialog());
+                openEditProfile(false));
         findViewById(R.id.settings_password_row).setOnClickListener(view ->
-                showChangePasswordDialog());
+                openEditProfile(true));
+        findViewById(R.id.profile_qr_button).setOnClickListener(view -> showContactCardDialog());
         findViewById(R.id.settings_sound_row).setOnClickListener(view ->
                 showNotificationSoundDialog());
         findViewById(R.id.settings_blocked_row).setOnClickListener(view -> Toast.makeText(
@@ -168,9 +154,7 @@ public class UserProfileActivity extends AppCompatActivity {
         profileViewModel.getProfile().observe(this, this::showProfile);
         profileViewModel.getLoading().observe(this, loading -> renderState());
         profileViewModel.getSaving().observe(this, saving -> renderState());
-        profileViewModel.getChangingPassword().observe(this, changing -> renderState());
         profileViewModel.getLoadError().observe(this, error -> renderState());
-        profileViewModel.getEditFormVisible().observe(this, visible -> renderState());
         profileViewModel.getSaveError().observe(this, error -> {
             if (error != null) {
                 showSaveError(error);
@@ -179,24 +163,17 @@ public class UserProfileActivity extends AppCompatActivity {
         });
         profileViewModel.getSaveCompleted().observe(this, completed -> {
             if (Boolean.TRUE.equals(completed)) {
-                preserveDraftInputs = false;
                 Toast.makeText(this, R.string.profile_saved, Toast.LENGTH_SHORT).show();
                 profileViewModel.consumeSaveCompleted();
             }
         });
-        profileViewModel.getPasswordChanged().observe(this, changed -> {
-            if (Boolean.TRUE.equals(changed)) {
-                Toast.makeText(this, R.string.password_change_success, Toast.LENGTH_LONG).show();
-                profileViewModel.consumePasswordChanged();
-            }
-        });
-        profileViewModel.getPasswordChangeError().observe(this, error -> {
-            if (error != null) {
-                showPasswordChangeError(error);
-                profileViewModel.consumePasswordChangeError();
-            }
-        });
         profileViewModel.loadProfile();
+    }
+
+    private void openEditProfile(boolean focusPassword) {
+        Intent intent = new Intent(this, EditProfileActivity.class);
+        intent.putExtra(EditProfileActivity.EXTRA_FOCUS_PASSWORD, focusPassword);
+        editProfileLauncher.launch(intent);
     }
 
     private boolean isSystemNightMode() {
@@ -209,7 +186,9 @@ public class UserProfileActivity extends AppCompatActivity {
         boolean silent = AppPreferences.SOUND_SILENT.equals(
                 appPreferences.getNotificationSoundMode()
         );
-        soundValue.setText(silent ? R.string.settings_sound_silent : R.string.settings_default_value);
+        soundValue.setText(silent
+                ? R.string.settings_sound_silent
+                : R.string.settings_default_value);
     }
 
     private void showNotificationSoundDialog() {
@@ -277,98 +256,6 @@ public class UserProfileActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void showChangePasswordDialog() {
-        int padding = Math.round(20 * getResources().getDisplayMetrics().density);
-        LinearLayout container = new LinearLayout(this);
-        container.setOrientation(LinearLayout.VERTICAL);
-        container.setPadding(padding, padding / 2, padding, 0);
-
-        TextInputLayout currentLayout = createPasswordField(R.string.current_password_hint);
-        TextInputLayout newLayout = createPasswordField(R.string.new_password_hint);
-        TextInputLayout confirmLayout = createPasswordField(R.string.confirm_password_hint);
-        container.addView(currentLayout);
-        container.addView(newLayout);
-        container.addView(confirmLayout);
-
-        AlertDialog dialog = new AlertDialog.Builder(this)
-                .setTitle(R.string.change_password_title)
-                .setView(container)
-                .setNegativeButton(R.string.cancel, null)
-                .setPositiveButton(R.string.profile_save, null)
-                .create();
-
-        dialog.setOnShowListener(d -> {
-            Button positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
-            positive.setOnClickListener(view -> {
-                currentLayout.setError(null);
-                newLayout.setError(null);
-                confirmLayout.setError(null);
-
-                String currentPassword = textOf(currentLayout);
-                String newPassword = textOf(newLayout);
-                String confirmPassword = textOf(confirmLayout);
-
-                boolean valid = true;
-                if (currentPassword.trim().isEmpty()) {
-                    currentLayout.setError(getString(R.string.password_required));
-                    valid = false;
-                }
-                if (!AuthInputValidator.isValidRegisterPassword(newPassword)) {
-                    newLayout.setError(getString(R.string.password_too_short));
-                    valid = false;
-                }
-                if (!newPassword.equals(confirmPassword)) {
-                    confirmLayout.setError(getString(R.string.password_mismatch));
-                    valid = false;
-                }
-                if (valid) {
-                    dialog.dismiss();
-                    profileViewModel.changePassword(currentPassword, newPassword);
-                }
-            });
-        });
-        dialog.show();
-    }
-
-    private TextInputLayout createPasswordField(int hintResId) {
-        TextInputLayout layout = new TextInputLayout(this);
-        layout.setHint(getString(hintResId));
-        layout.setEndIconMode(TextInputLayout.END_ICON_PASSWORD_TOGGLE);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        params.topMargin = Math.round(8 * getResources().getDisplayMetrics().density);
-        layout.setLayoutParams(params);
-
-        TextInputEditText input = new TextInputEditText(layout.getContext());
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        input.setMaxLines(1);
-        layout.addView(input);
-        return layout;
-    }
-
-    private static String textOf(TextInputLayout layout) {
-        EditText editText = layout.getEditText();
-        return editText == null || editText.getText() == null
-                ? ""
-                : editText.getText().toString();
-    }
-
-    private void showPasswordChangeError(Throwable error) {
-        if (error instanceof IOException) {
-            Toast.makeText(this, R.string.login_network_error, Toast.LENGTH_LONG).show();
-        } else if (error instanceof HttpException
-                && ((HttpException) error).code() == 400) {
-            Toast.makeText(this, R.string.password_change_wrong_current, Toast.LENGTH_LONG).show();
-        } else if (error instanceof HttpException
-                && ((HttpException) error).code() == 401) {
-            Toast.makeText(this, R.string.session_expired, Toast.LENGTH_LONG).show();
-        } else {
-            Toast.makeText(this, R.string.password_change_error, Toast.LENGTH_LONG).show();
-        }
-    }
-
     private void updateLanguageSummary() {
         String tag = appPreferences.getLanguageTag();
         if (AppPreferences.LANGUAGE_VI.equals(tag)) {
@@ -410,25 +297,6 @@ public class UserProfileActivity extends AppCompatActivity {
                 .show();
     }
 
-    private void saveProfile() {
-        displayNameLayout.setError(null);
-        avatarUrlLayout.setError(null);
-        String displayName = displayNameInput.getText().toString().trim();
-        if (displayName.isEmpty()) {
-            displayNameLayout.setError(getString(R.string.profile_name_required));
-            return;
-        }
-        String avatarUrl = avatarUrlInput.getText() == null
-                ? ""
-                : avatarUrlInput.getText().toString().trim();
-        if (!AvatarLoader.isValidAvatarUrl(avatarUrl)) {
-            avatarUrlLayout.setError(getString(R.string.profile_avatar_url_invalid));
-            return;
-        }
-        String statusText = statusInput.getText().toString().trim();
-        profileViewModel.saveProfile(displayName, statusText, avatarUrl);
-    }
-
     private void showProfile(UserDto user) {
         if (user != null) {
             identityName.setText(user.displayName);
@@ -436,41 +304,22 @@ public class UserProfileActivity extends AppCompatActivity {
             ((ChatApp) getApplication()).getAvatarLoader()
                     .loadAvatar(user.avatarUrl, avatarImage, avatarInitials);
             phoneValue.setText(user.phone);
-            if (!preserveDraftInputs) {
-                displayNameInput.setText(user.displayName);
-                statusInput.setText(user.statusText == null ? "" : user.statusText);
-                avatarUrlInput.setText(user.avatarUrl == null ? "" : user.avatarUrl);
-            } else {
-                preserveDraftInputs = false;
-            }
         }
         renderState();
     }
 
     private void renderState() {
         boolean loading = Boolean.TRUE.equals(profileViewModel.getLoading().getValue());
-        boolean saving = Boolean.TRUE.equals(profileViewModel.getSaving().getValue())
-                || Boolean.TRUE.equals(profileViewModel.getChangingPassword().getValue());
-        boolean editFormVisible = Boolean.TRUE.equals(
-                profileViewModel.getEditFormVisible().getValue()
-        );
+        boolean saving = Boolean.TRUE.equals(profileViewModel.getSaving().getValue());
         boolean hasProfile = profileViewModel.getProfile().getValue() != null;
         boolean hasLoadError = profileViewModel.getLoadError().getValue() != null;
 
         profileForm.setVisibility(hasProfile ? View.VISIBLE : View.GONE);
-        editForm.setVisibility(hasProfile && editFormVisible ? View.VISIBLE : View.GONE);
         errorPanel.setVisibility(!loading && hasLoadError && !hasProfile
                 ? View.VISIBLE
                 : View.GONE);
         progressBar.setVisibility(loading || saving ? View.VISIBLE : View.GONE);
-        saveButton.setVisibility(
-                hasProfile && editFormVisible ? View.VISIBLE : View.GONE
-        );
-        saveButton.setEnabled(hasProfile && !saving);
         logoutButton.setEnabled(!saving);
-        displayNameInput.setEnabled(hasProfile && !saving);
-        statusInput.setEnabled(hasProfile && !saving);
-        avatarUrlInput.setEnabled(hasProfile && !saving);
         retryButton.setEnabled(!loading);
     }
 
