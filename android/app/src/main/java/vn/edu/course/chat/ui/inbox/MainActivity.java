@@ -1,8 +1,11 @@
 package vn.edu.course.chat.ui.inbox;
 
-import android.os.Bundle;
 import android.content.Intent;
 import android.content.res.ColorStateList;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
@@ -29,6 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.ui.BottomNavHelper;
@@ -152,6 +156,12 @@ public class MainActivity extends AppCompatActivity {
                 inboxViewModel.consumeRealtimeError();
             }
         });
+        inboxViewModel.getIncomingMessageEvent().observe(this, message -> {
+            if (message != null) {
+                playNotificationSoundIfEnabled();
+                inboxViewModel.consumeIncomingMessageEvent();
+            }
+        });
     }
 
     @Override
@@ -242,6 +252,9 @@ public class MainActivity extends AppCompatActivity {
         Intent intent = new Intent(this, ChatActivity.class);
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversation.id);
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_TYPE, conversation.type);
+        if (conversation.peerUser != null && conversation.peerUser.phone != null) {
+            intent.putExtra(ChatActivity.EXTRA_PEER_PHONE, conversation.peerUser.phone);
+        }
         intent.putExtra(
                 ChatActivity.EXTRA_CONVERSATION_TITLE,
                 ConversationTitle.getTitle(
@@ -251,6 +264,20 @@ public class MainActivity extends AppCompatActivity {
                 )
         );
         startActivity(intent);
+    }
+
+    private void playNotificationSoundIfEnabled() {
+        if (!((ChatApp) getApplication()).getAppPreferences().shouldPlayNotificationSound()) {
+            return;
+        }
+        try {
+            Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            Ringtone ringtone = RingtoneManager.getRingtone(getApplicationContext(), uri);
+            if (ringtone != null) {
+                ringtone.play();
+            }
+        } catch (RuntimeException ignored) {
+        }
     }
 
     private void renderState() {

@@ -2,10 +2,14 @@ package vn.edu.course.chat.ui.chat;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.location.Location;
 import android.location.LocationManager;
 import android.media.MediaRecorder;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -55,8 +59,13 @@ public class ChatActivity extends AppCompatActivity {
     public static final String EXTRA_CONVERSATION_ID = "conversation_id";
     public static final String EXTRA_CONVERSATION_TITLE = "conversation_title";
     public static final String EXTRA_CONVERSATION_TYPE = "conversation_type";
+    public static final String EXTRA_PEER_PHONE = "peer_phone";
 
     private ChatViewModel chatViewModel;
+    private String currentConversationId;
+    private String currentConversationTitle;
+    private String peerPhone;
+    private boolean groupConversation;
     private MessageAdapter messageAdapter;
     private ProgressBar progressBar;
     private RecyclerView messagesList;
@@ -91,12 +100,15 @@ public class ChatActivity extends AppCompatActivity {
             finish();
             return;
         }
+        currentConversationId = conversationId;
+        peerPhone = getIntent().getStringExtra(EXTRA_PEER_PHONE);
 
         TextView title = findViewById(R.id.chat_title);
         String conversationTitle = getIntent().getStringExtra(EXTRA_CONVERSATION_TITLE);
         boolean isGroup = "GROUP".equals(
                 getIntent().getStringExtra(EXTRA_CONVERSATION_TYPE)
         );
+        groupConversation = isGroup;
         if (conversationTitle == null || conversationTitle.trim().isEmpty()) {
             title.setText(isGroup
                     ? R.string.conversation_untitled_group
@@ -109,6 +121,7 @@ public class ChatActivity extends AppCompatActivity {
         } else {
             title.setText(conversationTitle);
         }
+        currentConversationTitle = title.getText().toString();
         TextView chatAvatar = findViewById(R.id.chat_avatar_initials);
         chatAvatar.setText(ConversationTitle.getInitials(title.getText().toString()));
 
@@ -121,10 +134,8 @@ public class ChatActivity extends AppCompatActivity {
         messageInput = findViewById(R.id.message_input);
         sendButton = findViewById(R.id.send_message_button);
         attachmentButton = findViewById(R.id.attach_message_button);
-        findViewById(R.id.chat_call_button).setOnClickListener(view ->
-                Toast.makeText(this, R.string.feature_coming_soon, Toast.LENGTH_SHORT).show());
-        findViewById(R.id.chat_more_button).setOnClickListener(view ->
-                Toast.makeText(this, R.string.feature_coming_soon, Toast.LENGTH_SHORT).show());
+        findViewById(R.id.chat_call_button).setOnClickListener(view -> startVoiceCall());
+        findViewById(R.id.chat_more_button).setOnClickListener(this::showChatMoreOptions);
         TextInputLayout messageInputLayout = findViewById(R.id.message_input_layout);
         messageInputLayout.setEndIconOnClickListener(view -> {
             int selection = messageInput.getSelectionEnd();
@@ -220,6 +231,12 @@ public class ChatActivity extends AppCompatActivity {
                 chatViewModel.consumeRealtimeError();
             }
         });
+        chatViewModel.getIncomingMessageEvent().observe(this, message -> {
+            if (message != null) {
+                playNotificationSoundIfEnabled();
+                chatViewModel.consumeIncomingMessageEvent();
+            }
+        });
         chatViewModel.getSentMessage().observe(this, sentMessage -> {
             if (sentMessage != null) {
                 if (sentMessage.text != null
@@ -298,6 +315,75 @@ public class ChatActivity extends AppCompatActivity {
             mediaContentLoader.close();
         }
         super.onDestroy();
+    }
+
+    private void startVoiceCall() {
+        if (groupConversation || peerPhone == null || peerPhone.trim().isEmpty()) {
+            Toast.makeText(this, R.string.call_voice_direct_only, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Intent dialIntent = new Intent(
+                Intent.ACTION_DIAL,
+                Uri.parse("tel:" + peerPhone.trim())
+        );
+        startActivity(dialIntent);
+    }
+
+    private void showChatMoreOptions(View anchor) {
+        android.widget.PopupMenu popupMenu = new android.widget.PopupMenu(this, anchor);
+        popupMenu.getMenu().add(R.string.chat_option_refresh).setOnMenuItemClickListener(item -> {
+            chatViewModel.loadMessages(currentConversationId);
+            return true;
+        });
+        popupMenu.getMenu().add(R.string.chat_option_info).setOnMenuItemClickListener(item -> {
+            showConversationInfoDialog();
+            return true;
+        });
+        popupMenu.show();
+    }
+
+    private void showConversationInfoDialog() {
+        List<MessageDto> currentMessages = chatViewModel.getMessages().getValue();
+        int messageCount = currentMessages == null ? 0 : currentMessages.size();
+        String typeLabel = getString(
+                groupConversation ? R.string.chat_type_group : R.string.chat_type_direct
+        );
+        String body;
+        if (!groupConversation && peerPhone != null && !peerPhone.trim().isEmpty()) {
+            body = getString(
+                    R.string.chat_info_body_with_phone,
+                    currentConversationTitle,
+                    peerPhone.trim(),
+                    typeLabel,
+                    messageCount
+            );
+        } else {
+            body = getString(
+                    R.string.chat_info_body,
+                    currentConversationTitle,
+                    typeLabel,
+                    messageCount
+            );
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.chat_info_title)
+                .setMessage(body)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    private void playNotificationSoundIfEnabled() {
+        if (!((ChatApp) getApplication()).getAppPreferences().shouldPlayNotificationSound()) {
+            return;
+        }
+        try {
+            Uri uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
+            Ringtone ringtone = RingtoneManager.getRingtone(getApplicationContext(), uri);
+            if (ringtone != null) {
+                ringtone.play();
+            }
+        } catch (RuntimeException ignored) {
+        }
     }
 
     private void showAttachmentOptions(View anchor) {

@@ -43,6 +43,7 @@ public class ChatViewModel extends AndroidViewModel {
     private final MutableLiveData<ChatWebSocketClient.State> realtimeState =
             new MutableLiveData<>(ChatWebSocketClient.State.PAUSED);
     private final MutableLiveData<Throwable> realtimeError = new MutableLiveData<>();
+    private final MutableLiveData<MessageDto> incomingMessageEvent = new MutableLiveData<>();
     private final ChatApp chatApp;
     private final ExecutorService mediaPreparationExecutor =
             Executors.newSingleThreadExecutor();
@@ -80,6 +81,9 @@ public class ChatViewModel extends AndroidViewModel {
                     public void onMessage(MessageDto message) {
                         if (message.conversationId.equals(conversationId)) {
                             addMessage(message);
+                            if (currentUserId == null || !currentUserId.equals(message.senderId)) {
+                                incomingMessageEvent.setValue(message);
+                            }
                         }
                     }
 
@@ -134,6 +138,14 @@ public class ChatViewModel extends AndroidViewModel {
 
     public void consumeRealtimeError() {
         realtimeError.setValue(null);
+    }
+
+    public LiveData<MessageDto> getIncomingMessageEvent() {
+        return incomingMessageEvent;
+    }
+
+    public void consumeIncomingMessageEvent() {
+        incomingMessageEvent.setValue(null);
     }
 
     public LiveData<Throwable> getError() {
@@ -425,6 +437,9 @@ public class ChatViewModel extends AndroidViewModel {
     }
 
     private void markLatestMessageRead(List<MessageDto> currentMessages) {
+        if (!chatApp.getAppPreferences().isReadReceiptsEnabled()) {
+            return;
+        }
         if (currentMessages == null || currentMessages.isEmpty() || currentUserId == null) {
             return;
         }

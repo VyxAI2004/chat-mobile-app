@@ -37,6 +37,7 @@ public class UserSearchViewModel extends AndroidViewModel {
     private final MutableLiveData<OpenConversation> openConversation = new MutableLiveData<>();
     private final Map<String, UserDto> selectedUsersById = new LinkedHashMap<>();
     private long searchRequestGeneration;
+    private boolean recentUsersLoaded;
 
     public UserSearchViewModel(@NonNull Application application) {
         super(application);
@@ -138,6 +139,12 @@ public class UserSearchViewModel extends AndroidViewModel {
         clearSearchResults();
     }
 
+    public void loadRecentUsersIfNeeded() {
+        if (!recentUsersLoaded && !Boolean.TRUE.equals(loadingRecentUsers.getValue())) {
+            loadRecentUsers();
+        }
+    }
+
     public void toggleSelectedUser(UserDto user) {
         if (user == null || user.id == null || user.id.trim().isEmpty()) {
             return;
@@ -167,7 +174,8 @@ public class UserSearchViewModel extends AndroidViewModel {
                                 new OpenConversation(
                                         conversation.id,
                                         user.displayName,
-                                        "DIRECT"
+                                        "DIRECT",
+                                        user.phone
                                 )
                         );
                     }
@@ -204,7 +212,8 @@ public class UserSearchViewModel extends AndroidViewModel {
                                 new OpenConversation(
                                         conversation.id,
                                         conversationTitle,
-                                        "GROUP"
+                                        "GROUP",
+                                        null
                                 )
                         );
                     }
@@ -242,6 +251,7 @@ public class UserSearchViewModel extends AndroidViewModel {
                                 usersById.put(user.id, user);
                             }
                         }
+                        recentUsersLoaded = true;
                         loadingRecentUsers.postValue(false);
                         recentUsers.postValue(new ArrayList<>(usersById.values()));
                     }
@@ -258,6 +268,7 @@ public class UserSearchViewModel extends AndroidViewModel {
     private UserDto toUser(ConversationPeerDto peer) {
         UserDto user = new UserDto();
         user.id = peer.id;
+        user.phone = peer.phone;
         user.displayName = peer.displayName;
         user.avatarUrl = peer.avatarUrl;
         return user;
@@ -278,11 +289,13 @@ public class UserSearchViewModel extends AndroidViewModel {
         public final String conversationId;
         public final String title;
         public final String type;
+        public final String peerPhone;
 
-        OpenConversation(String conversationId, String title, String type) {
+        OpenConversation(String conversationId, String title, String type, String peerPhone) {
             this.conversationId = conversationId;
             this.title = title;
             this.type = type;
+            this.peerPhone = peerPhone;
         }
     }
 }

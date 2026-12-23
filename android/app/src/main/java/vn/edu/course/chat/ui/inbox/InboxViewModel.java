@@ -26,6 +26,7 @@ public class InboxViewModel extends AndroidViewModel {
             new MutableLiveData<>();
     private final MutableLiveData<Throwable> error = new MutableLiveData<>();
     private final MutableLiveData<Throwable> realtimeError = new MutableLiveData<>();
+    private final MutableLiveData<MessageDto> incomingMessageEvent = new MutableLiveData<>();
     private final MutableLiveData<UserDto> currentUser = new MutableLiveData<>();
     private final MutableLiveData<Throwable> profileError = new MutableLiveData<>();
     private boolean requestStarted;
@@ -60,6 +61,14 @@ public class InboxViewModel extends AndroidViewModel {
 
     public void consumeRealtimeError() {
         realtimeError.setValue(null);
+    }
+
+    public LiveData<MessageDto> getIncomingMessageEvent() {
+        return incomingMessageEvent;
+    }
+
+    public void consumeIncomingMessageEvent() {
+        incomingMessageEvent.setValue(null);
     }
 
     public LiveData<UserDto> getCurrentUser() {
@@ -123,6 +132,7 @@ public class InboxViewModel extends AndroidViewModel {
 
                     @Override
                     public void onMessage(MessageDto message) {
+                        incomingMessageEvent.setValue(message);
                         refreshConversations(false);
                     }
 

@@ -51,8 +51,10 @@ public class UserSearchActivity extends AppCompatActivity {
     private TextView selectedSummary;
     private TextView emptyState;
     private TextView allFriendsLabel;
+    private View onlineFriendsSection;
     private View errorPanel;
     private UserSearchAdapter userAdapter;
+    private UserSearchAdapter recentContactsAdapter;
     private UserSearchViewModel viewModel;
 
     @Override
@@ -82,12 +84,18 @@ public class UserSearchActivity extends AppCompatActivity {
         selectedSummary = findViewById(R.id.group_selected_summary);
         emptyState = findViewById(R.id.search_empty_state);
         allFriendsLabel = findViewById(R.id.all_friends_label);
+        onlineFriendsSection = findViewById(R.id.online_friends_section);
         errorPanel = findViewById(R.id.search_error_panel);
 
         findViewById(R.id.search_back_button).setOnClickListener(view -> finish());
         userAdapter = new UserSearchAdapter(this::onUserSelected);
         usersList.setLayoutManager(new LinearLayoutManager(this));
         usersList.setAdapter(userAdapter);
+
+        RecyclerView recentContactsList = findViewById(R.id.recent_contacts_list);
+        recentContactsAdapter = new UserSearchAdapter(this::onUserSelected);
+        recentContactsList.setLayoutManager(new LinearLayoutManager(this));
+        recentContactsList.setAdapter(recentContactsAdapter);
 
         viewModel = new ViewModelProvider(this).get(UserSearchViewModel.class);
         viewModel.getGroupMode().observe(this, groupMode -> renderState());
@@ -159,15 +167,7 @@ public class UserSearchActivity extends AppCompatActivity {
         });
         declineButton.setOnClickListener(view ->
                 friendRequestSection.setVisibility(View.GONE));
-        View.OnClickListener comingSoon = view -> Toast.makeText(
-                this, R.string.feature_coming_soon, Toast.LENGTH_SHORT
-        ).show();
-        for (int chatButtonId : new int[]{
-                R.id.online_chat_1, R.id.online_chat_2,
-                R.id.online_chat_3, R.id.online_chat_4
-        }) {
-            findViewById(chatButtonId).setOnClickListener(comingSoon);
-        }
+        viewModel.loadRecentUsersIfNeeded();
     }
 
     private void toggleGroupMode() {
@@ -223,6 +223,9 @@ public class UserSearchActivity extends AppCompatActivity {
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_ID, result.conversationId);
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_TYPE, result.type);
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_TITLE, result.title);
+        if (result.peerPhone != null) {
+            intent.putExtra(ChatActivity.EXTRA_PEER_PHONE, result.peerPhone);
+        }
         startActivity(intent);
         finish();
     }
@@ -287,6 +290,19 @@ public class UserSearchActivity extends AppCompatActivity {
 
         userAdapter.setUsers(displayedUsers);
         userAdapter.setSelectionMode(groupMode, selectedIds);
+
+        List<UserDto> recentUsers = viewModel.getRecentUsers().getValue();
+        if (recentUsers == null) {
+            recentUsers = Collections.emptyList();
+        }
+        recentContactsAdapter.setUsers(recentUsers);
+        recentContactsAdapter.setSelectionMode(false, Collections.emptySet());
+        boolean showRecentContactsSection = !groupMode
+                && searchResults == null
+                && searchError == null
+                && !loading
+                && !recentUsers.isEmpty();
+        onlineFriendsSection.setVisibility(showRecentContactsSection ? View.VISIBLE : View.GONE);
 
         boolean hasDisplayedUsers = !displayedUsers.isEmpty();
         usersList.setVisibility(!loading && searchError == null && hasDisplayedUsers
