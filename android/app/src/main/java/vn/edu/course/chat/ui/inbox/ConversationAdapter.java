@@ -61,18 +61,26 @@ public final class ConversationAdapter
     }
 
     static final class ConversationViewHolder extends RecyclerView.ViewHolder {
+        private final TextView avatarInitials;
         private final TextView title;
         private final TextView preview;
         private final TextView unreadCount;
 
         ConversationViewHolder(@NonNull View itemView) {
             super(itemView);
+            avatarInitials = itemView.findViewById(R.id.conversation_avatar_initials);
             title = itemView.findViewById(R.id.conversation_title);
             preview = itemView.findViewById(R.id.conversation_preview);
             unreadCount = itemView.findViewById(R.id.conversation_unread_count);
         }
 
         void bind(ConversationListItemDto conversation) {
+            String conversationName = ConversationTitle.getTitle(
+                    conversation,
+                    itemView.getContext().getString(R.string.conversation_direct),
+                    itemView.getContext().getString(R.string.conversation_untitled_group)
+            );
+            avatarInitials.setText(ConversationTitle.getInitials(conversationName));
             title.setText(ConversationTitle.getDisplayTitle(
                     conversation,
                     itemView.getContext().getString(R.string.conversation_direct),

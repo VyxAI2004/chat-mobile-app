@@ -15,6 +15,7 @@ import vn.edu.course.chat.data.remote.ChatWebSocketClient;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.data.remote.dto.ReceiptUpdatedEventDto;
+import vn.edu.course.chat.data.remote.dto.UserDto;
 import vn.edu.course.chat.data.repository.ConversationRepository;
 
 public class InboxViewModel extends AndroidViewModel {
@@ -25,7 +26,10 @@ public class InboxViewModel extends AndroidViewModel {
             new MutableLiveData<>();
     private final MutableLiveData<Throwable> error = new MutableLiveData<>();
     private final MutableLiveData<Throwable> realtimeError = new MutableLiveData<>();
+    private final MutableLiveData<UserDto> currentUser = new MutableLiveData<>();
+    private final MutableLiveData<Throwable> profileError = new MutableLiveData<>();
     private boolean requestStarted;
+    private boolean profileRequestStarted;
     private boolean refreshInFlight;
     private boolean refreshPending;
     private ChatWebSocketClient webSocketClient;
@@ -54,6 +58,36 @@ public class InboxViewModel extends AndroidViewModel {
 
     public void consumeRealtimeError() {
         realtimeError.setValue(null);
+    }
+
+    public LiveData<UserDto> getCurrentUser() {
+        return currentUser;
+    }
+
+    public LiveData<Throwable> getProfileError() {
+        return profileError;
+    }
+
+    public void consumeProfileError() {
+        profileError.setValue(null);
+    }
+
+    public void loadCurrentUserIfNeeded() {
+        if (profileRequestStarted) {
+            return;
+        }
+        profileRequestStarted = true;
+        conversationRepository.getCurrentUser(new ConversationRepository.UserCallback() {
+            @Override
+            public void onSuccess(UserDto user) {
+                currentUser.postValue(user);
+            }
+
+            @Override
+            public void onError(Throwable requestError) {
+                profileError.postValue(requestError);
+            }
+        });
     }
 
     public void startRealtime() {

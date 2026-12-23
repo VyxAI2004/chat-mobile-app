@@ -75,4 +75,16 @@ public class ConversationTitleTest {
                 )
         );
     }
+
+    @Test
+    public void initialsUseFirstAndLastWords() {
+        assertEquals("NA", ConversationTitle.getInitials("Nguyen Van A"));
+        assertEquals("AM", ConversationTitle.getInitials("Alex Morgan"));
+        assertEquals("A", ConversationTitle.getInitials("Alex"));
+    }
+
+    @Test
+    public void blankNameUsesPlaceholderInitial() {
+        assertEquals("?", ConversationTitle.getInitials("  "));
+    }
 }

@@ -34,6 +34,7 @@
     <string name="media_access_error">Không thể truy cập tệp đã chọn.</string>
     <string name="media_open_error">Không thể mở tệp đính kèm này.</string>
     <string name="back">Quay lại</string>
+    <string name="back_arrow">&lt;</string>
     <string name="chat_empty_state">Chưa có tin nhắn. Hãy gửi tin nhắn đầu tiên.</string>
     <string name="chat_load_error">Không thể tải tin nhắn.</string>
     <string name="chat_request_error">Gửi tin nhắn thất bại. Vui lòng thử lại.</string>
@@ -75,6 +76,7 @@
     <string name="conversations">Trò chuyện</string>
     <string name="contacts">Danh bạ</string>
     <string name="profile">Hồ sơ cá nhân</string>
+    <string name="profile_avatar_placeholder">?</string>
     <string name="profile_display_name">Tên hiển thị</string>
     <string name="profile_status">Trạng thái</string>
     <string name="profile_status_hint">Bạn đang nghĩ gì?</string>
@@ -89,5 +91,6 @@
     <string name="logout_confirmation_message">Bạn sẽ cần đăng nhập lại để sử dụng tài khoản này.</string>
     <string name="logout_failed">Không thể đăng xuất. Vui lòng thử lại.</string>
     <string name="send">Gửi</string>
+    <string name="send_message_description">Gửi tin nhắn</string>
     <string name="type_message">Nhập tin nhắn...</string>
 </resources>

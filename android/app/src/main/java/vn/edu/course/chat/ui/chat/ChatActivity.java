@@ -17,6 +17,8 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
+
 import java.io.IOException;
 import java.util.Collections;
 
@@ -43,8 +45,8 @@ public class ChatActivity extends AppCompatActivity {
     private TextView connectionStatus;
     private View errorPanel;
     private EditText messageInput;
-    private Button sendButton;
-    private Button attachmentButton;
+    private MaterialButton sendButton;
+    private MaterialButton attachmentButton;
     private MediaContentLoader mediaContentLoader;
     private ActivityResultLauncher<String> imagePicker;
     private ActivityResultLauncher<String> filePicker;
@@ -54,6 +56,7 @@ public class ChatActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_chat);
         SystemBarInsets.applyTopInset(findViewById(R.id.chat_header));
+        SystemBarInsets.applyBottomInset(findViewById(R.id.chat_composer));
 
         String conversationId = getIntent().getStringExtra(EXTRA_CONVERSATION_ID);
         if (conversationId == null || conversationId.trim().isEmpty()) {
@@ -154,9 +157,13 @@ public class ChatActivity extends AppCompatActivity {
         });
         chatViewModel.getSending().observe(this, sending -> {
             updateSendButtonState();
-            sendButton.setText(Boolean.TRUE.equals(sending)
-                    ? R.string.sending
-                    : R.string.send);
+            boolean isSending = Boolean.TRUE.equals(sending);
+            sendButton.setIconResource(isSending
+                    ? R.drawable.ic_hourglass_empty
+                    : R.drawable.ic_send);
+            sendButton.setContentDescription(isSending
+                    ? getString(R.string.sending)
+                    : getString(R.string.send_message_description));
         });
         chatViewModel.getSendError().observe(this, error -> {
             if (error != null) {

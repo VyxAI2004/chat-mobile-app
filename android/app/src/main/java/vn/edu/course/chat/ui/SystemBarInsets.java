@@ -26,4 +26,24 @@ public final class SystemBarInsets {
         });
         ViewCompat.requestApplyInsets(view);
     }
+
+    public static void applyBottomInset(View view) {
+        int basePaddingLeft = view.getPaddingLeft();
+        int basePaddingTop = view.getPaddingTop();
+        int basePaddingRight = view.getPaddingRight();
+        int basePaddingBottom = view.getPaddingBottom();
+        ViewCompat.setOnApplyWindowInsetsListener(view, (target, windowInsets) -> {
+            Insets navigationBarInsets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.navigationBars()
+            );
+            target.setPadding(
+                    basePaddingLeft,
+                    basePaddingTop,
+                    basePaddingRight,
+                    basePaddingBottom + navigationBarInsets.bottom
+            );
+            return windowInsets;
+        });
+        ViewCompat.requestApplyInsets(view);
+    }
 }

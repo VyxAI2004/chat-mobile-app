@@ -14,6 +14,8 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
+
 import java.util.Collections;
 
 import vn.edu.course.chat.R;
@@ -27,6 +29,7 @@ public class MainActivity extends AppCompatActivity {
     private ConversationAdapter conversationAdapter;
     private ProgressBar progressBar;
     private RecyclerView conversationsList;
+    private MaterialButton profileButton;
     private TextView emptyState;
     private View errorPanel;
 
@@ -38,6 +41,7 @@ public class MainActivity extends AppCompatActivity {
 
         progressBar = findViewById(R.id.inbox_progress);
         conversationsList = findViewById(R.id.conversations_list);
+        profileButton = findViewById(R.id.profile_button);
         emptyState = findViewById(R.id.inbox_empty_state);
         errorPanel = findViewById(R.id.inbox_error_panel);
 
@@ -50,7 +54,7 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.new_chat_button).setOnClickListener(view ->
                 startActivity(new Intent(this, UserSearchActivity.class))
         );
-        findViewById(R.id.profile_button).setOnClickListener(view ->
+        profileButton.setOnClickListener(view ->
                 startActivity(new Intent(this, UserProfileActivity.class))
         );
 
@@ -63,6 +67,17 @@ public class MainActivity extends AppCompatActivity {
             renderState();
         });
         inboxViewModel.getError().observe(this, error -> renderState());
+        inboxViewModel.getCurrentUser().observe(this, user -> {
+            if (user != null) {
+                profileButton.setText(ConversationTitle.getInitials(user.displayName));
+            }
+        });
+        inboxViewModel.getProfileError().observe(this, error -> {
+            if (error != null) {
+                Toast.makeText(this, R.string.profile_load_error, Toast.LENGTH_LONG).show();
+                inboxViewModel.consumeProfileError();
+            }
+        });
         inboxViewModel.getRealtimeError().observe(this, error -> {
             if (error != null) {
                 Toast.makeText(
@@ -73,6 +88,7 @@ public class MainActivity extends AppCompatActivity {
                 inboxViewModel.consumeRealtimeError();
             }
         });
+        inboxViewModel.loadCurrentUserIfNeeded();
     }
 
     @Override
