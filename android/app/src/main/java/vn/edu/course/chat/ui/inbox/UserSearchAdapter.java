@@ -9,6 +9,8 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.button.MaterialButton;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -69,18 +71,24 @@ public final class UserSearchAdapter
     }
 
     static final class UserViewHolder extends RecyclerView.ViewHolder {
+        private final TextView avatarInitials;
         private final TextView displayName;
         private final TextView phone;
+        private final MaterialButton chatButton;
         private final CheckBox selected;
 
         UserViewHolder(@NonNull View itemView) {
             super(itemView);
+            avatarInitials = itemView.findViewById(R.id.user_avatar_initials);
             displayName = itemView.findViewById(R.id.user_display_name);
             phone = itemView.findViewById(R.id.user_phone);
+            chatButton = itemView.findViewById(R.id.user_chat_button);
             selected = itemView.findViewById(R.id.user_selected);
         }
 
         void bind(UserDto user, boolean selectionMode, boolean isSelected) {
+            avatarInitials.setText(ConversationTitle.getInitials(user.displayName));
+            chatButton.setContentDescription(user.displayName);
             displayName.setText(user.displayName);
             if (user.phone == null || user.phone.trim().isEmpty()) {
                 phone.setVisibility(View.GONE);

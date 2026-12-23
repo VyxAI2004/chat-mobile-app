@@ -8,4 +8,7 @@ public class MessagePreviewDto {
 
     @SerializedName("text")
     public String text;
+
+    @SerializedName("server_time_ms")
+    public long serverTimeMs;
 }

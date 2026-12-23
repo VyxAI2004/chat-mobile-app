@@ -5,7 +5,7 @@ import java.util.Locale;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.data.remote.dto.ConversationPeerDto;
 
-final class ConversationTitle {
+public final class ConversationTitle {
     private ConversationTitle() {
     }
 
@@ -37,7 +37,7 @@ final class ConversationTitle {
         return title;
     }
 
-    static String getInitials(String name) {
+    public static String getInitials(String name) {
         if (!hasText(name)) {
             return "?";
         }

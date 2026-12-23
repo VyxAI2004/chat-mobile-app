@@ -1,8 +1,6 @@
 package vn.edu.course.chat.ui.chat;
 
 import android.app.Activity;
-import android.graphics.Color;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -16,14 +14,28 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 
-public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.MessageViewHolder> {
+public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
+    private static final int VIEW_TYPE_MESSAGE = 0;
+    private static final int VIEW_TYPE_DATE = 1;
+
     private final List<MessageDto> messages = new ArrayList<>();
+    private final List<Object> displayItems = new ArrayList<>();
+    private final Set<String> expandedTimestampIds = new HashSet<>();
+    private final Set<String> lastTimestampKeys = new HashSet<>();
     private final Activity activity;
     private final MediaContentLoader mediaContentLoader;
     private final boolean groupConversation;
@@ -43,36 +55,58 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
 
     @NonNull
     @Override
-    public MessageViewHolder onCreateViewHolder(
+    public RecyclerView.ViewHolder onCreateViewHolder(
             @NonNull ViewGroup parent,
             int viewType
     ) {
+        if (viewType == VIEW_TYPE_DATE) {
+            View itemView = LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_date_header, parent, false);
+            return new DateHeaderViewHolder(itemView);
+        }
         View itemView = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_message, parent, false);
         return new MessageViewHolder(
                 itemView,
                 activity,
                 mediaContentLoader,
-                groupConversation
+                groupConversation,
+                this
         );
     }
 
     @Override
-    public void onBindViewHolder(@NonNull MessageViewHolder holder, int position) {
-        MessageDto message = messages.get(position);
-        holder.bind(
+    public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+        Object item = displayItems.get(position);
+        if (item instanceof String) {
+            ((DateHeaderViewHolder) holder).bind((String) item);
+            return;
+        }
+        MessageDto message = (MessageDto) item;
+        boolean showTimestampByDefault = lastTimestampKeys.contains(
+                timestampKey(message)
+        );
+        ((MessageViewHolder) holder).bind(
                 message,
                 currentUserId,
                 !groupConversation
                         && !peerRepliedAfterLatestOwnMessage
                         && message.id != null
-                        && message.id.equals(latestOwnMessageId)
+                        && message.id.equals(latestOwnMessageId),
+                showTimestampByDefault
         );
     }
 
     @Override
+    public int getItemViewType(int position) {
+        return displayItems.get(position) instanceof String
+                ? VIEW_TYPE_DATE
+                : VIEW_TYPE_MESSAGE;
+    }
+
+    @Override
     public int getItemCount() {
-        return messages.size();
+        return displayItems.size();
     }
 
     public void setMessages(List<MessageDto> items, String userId) {
@@ -94,47 +128,123 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
             peerRepliedAfterLatestOwnMessage = latestOwnMessageIndex >= 0
                     && latestOwnMessageIndex < messages.size() - 1;
         }
+        displayItems.clear();
+        String lastLabel = null;
+        for (MessageDto message : messages) {
+            String label = formatDateLabel(message.serverTimeMs);
+            if (!label.isEmpty() && !label.equals(lastLabel)) {
+                displayItems.add(label);
+                lastLabel = label;
+            }
+            displayItems.add(message);
+        }
+        lastTimestampKeys.clear();
+        Map<String, String> lastKeyBySender = new HashMap<>();
+        for (MessageDto message : messages) {
+            lastKeyBySender.put(message.senderId, timestampKey(message));
+        }
+        lastTimestampKeys.addAll(lastKeyBySender.values());
         notifyDataSetChanged();
+    }
+
+    private String formatDateLabel(long serverTimeMs) {
+        if (serverTimeMs <= 0) {
+            return "";
+        }
+        Date date = new Date(serverTimeMs);
+        Calendar sent = Calendar.getInstance();
+        sent.setTime(date);
+        Calendar now = Calendar.getInstance();
+        if (now.get(Calendar.YEAR) == sent.get(Calendar.YEAR)
+                && now.get(Calendar.DAY_OF_YEAR) == sent.get(Calendar.DAY_OF_YEAR)) {
+            return activity.getString(R.string.date_today);
+        }
+        now.add(Calendar.DAY_OF_YEAR, -1);
+        if (now.get(Calendar.YEAR) == sent.get(Calendar.YEAR)
+                && now.get(Calendar.DAY_OF_YEAR) == sent.get(Calendar.DAY_OF_YEAR)) {
+            return activity.getString(R.string.conversation_time_yesterday);
+        }
+        return new SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(date);
+    }
+
+    private String timestampKey(MessageDto message) {
+        if (message.id != null) {
+            return "id:" + message.id;
+        }
+        if (message.clientId != null) {
+            return "client:" + message.clientId;
+        }
+        return "time:" + message.serverTimeMs + "-" + message.senderId;
+    }
+
+    boolean isTimestampExpanded(MessageDto message) {
+        return expandedTimestampIds.contains(timestampKey(message));
+    }
+
+    void toggleTimestamp(MessageDto message) {
+        String key = timestampKey(message);
+        if (!expandedTimestampIds.remove(key)) {
+            expandedTimestampIds.add(key);
+        }
+        int position = displayItems.indexOf(message);
+        if (position >= 0) {
+            notifyItemChanged(position);
+        }
+    }
+
+    static final class DateHeaderViewHolder extends RecyclerView.ViewHolder {
+        private final TextView dateSeparator;
+
+        DateHeaderViewHolder(@NonNull View itemView) {
+            super(itemView);
+            dateSeparator = itemView.findViewById(R.id.date_separator);
+        }
+
+        void bind(String label) {
+            dateSeparator.setText(label);
+        }
     }
 
     static final class MessageViewHolder extends RecyclerView.ViewHolder {
         private final LinearLayout row;
         private final TextView messageText;
         private final TextView receiptStatus;
+        private final TextView messageTime;
         private final ImageView messageImage;
         private final Activity activity;
         private final MediaContentLoader mediaContentLoader;
         private final boolean groupConversation;
+        private final MessageAdapter adapter;
 
         MessageViewHolder(
                 @NonNull View itemView,
                 Activity activity,
                 MediaContentLoader mediaContentLoader,
-                boolean groupConversation
+                boolean groupConversation,
+                MessageAdapter adapter
         ) {
             super(itemView);
             row = itemView.findViewById(R.id.message_row);
             messageText = itemView.findViewById(R.id.message_text);
             messageImage = itemView.findViewById(R.id.message_image);
             receiptStatus = itemView.findViewById(R.id.message_receipt_status);
+            messageTime = itemView.findViewById(R.id.message_time);
             this.activity = activity;
             this.mediaContentLoader = mediaContentLoader;
             this.groupConversation = groupConversation;
+            this.adapter = adapter;
         }
 
         void bind(
                 MessageDto message,
                 String currentUserId,
-                boolean isLatestOwnMessage
+                boolean isLatestOwnMessage,
+                boolean showTimestampByDefault
         ) {
             boolean isOwnMessage = currentUserId != null
                     && currentUserId.equals(message.senderId);
             row.setGravity(isOwnMessage ? Gravity.END : Gravity.START);
 
-            int backgroundColor = ContextCompat.getColor(
-                    itemView.getContext(),
-                    isOwnMessage ? R.color.message_outgoing : R.color.message_incoming
-            );
             boolean showReceipt = !groupConversation
                     && isOwnMessage
                     && isLatestOwnMessage;
@@ -144,28 +254,50 @@ public final class MessageAdapter extends RecyclerView.Adapter<MessageAdapter.Me
                         ? R.string.message_read
                         : R.string.message_sent);
             }
-            GradientDrawable bubble = new GradientDrawable();
-            bubble.setColor(backgroundColor);
-            bubble.setCornerRadius(
-                    itemView.getResources().getDimension(R.dimen.message_bubble_corner_radius)
-            );
+            int bubbleBackground = isOwnMessage
+                    ? R.drawable.bg_message_outgoing
+                    : R.drawable.bg_message_incoming;
+            boolean showTimestamp = message.serverTimeMs > 0
+                    && (showTimestampByDefault || adapter.isTimestampExpanded(message));
+            if (showTimestamp) {
+                messageTime.setText(new SimpleDateFormat(
+                        "HH:mm", Locale.getDefault()
+                ).format(new Date(message.serverTimeMs)));
+                messageTime.setGravity(isOwnMessage ? Gravity.END : Gravity.START);
+                messageTime.setVisibility(View.VISIBLE);
+            } else {
+                messageTime.setVisibility(View.GONE);
+            }
+            itemView.setOnClickListener(view -> adapter.toggleTimestamp(message));
             messageText.setOnClickListener(null);
             messageImage.setOnClickListener(null);
             if ("IMAGE".equals(message.type) && message.mediaUrl != null) {
                 messageText.setVisibility(View.GONE);
                 messageImage.setVisibility(View.VISIBLE);
-                messageImage.setBackground(bubble);
+                messageImage.setBackgroundResource(bubbleBackground);
                 mediaContentLoader.loadImage(message.mediaUrl, messageImage);
                 messageImage.setOnClickListener(view -> openMedia(message));
+                messageImage.setOnLongClickListener(view -> {
+                    adapter.toggleTimestamp(message);
+                    return true;
+                });
             } else {
                 messageImage.setVisibility(View.GONE);
                 messageText.setVisibility(View.VISIBLE);
-                messageText.setBackground(bubble);
+                messageText.setBackgroundResource(bubbleBackground);
+                messageText.setTextColor(ContextCompat.getColor(
+                        itemView.getContext(),
+                        isOwnMessage ? R.color.on_message_outgoing : R.color.on_surface
+                ));
                 messageText.setText(getMessageText(message));
-                messageText.setTextColor(Color.BLACK);
-                if ("FILE".equals(message.type) && message.mediaUrl != null) {
-                    messageText.setOnClickListener(view -> openMedia(message));
-                }
+                messageImage.setOnLongClickListener(null);
+                messageText.setOnClickListener(view -> {
+                    if ("FILE".equals(message.type) && message.mediaUrl != null) {
+                        openMedia(message);
+                    } else {
+                        adapter.toggleTimestamp(message);
+                    }
+                });
             }
         }
 

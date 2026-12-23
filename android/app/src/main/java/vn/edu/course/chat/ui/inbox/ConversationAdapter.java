@@ -6,10 +6,15 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
@@ -62,15 +67,19 @@ public final class ConversationAdapter
 
     static final class ConversationViewHolder extends RecyclerView.ViewHolder {
         private final TextView avatarInitials;
+        private final View onlineDot;
         private final TextView title;
         private final TextView preview;
+        private final TextView time;
         private final TextView unreadCount;
 
         ConversationViewHolder(@NonNull View itemView) {
             super(itemView);
             avatarInitials = itemView.findViewById(R.id.conversation_avatar_initials);
+            onlineDot = itemView.findViewById(R.id.conversation_online_dot);
             title = itemView.findViewById(R.id.conversation_title);
             preview = itemView.findViewById(R.id.conversation_preview);
+            time = itemView.findViewById(R.id.conversation_time);
             unreadCount = itemView.findViewById(R.id.conversation_unread_count);
         }
 
@@ -81,6 +90,9 @@ public final class ConversationAdapter
                     itemView.getContext().getString(R.string.conversation_untitled_group)
             );
             avatarInitials.setText(ConversationTitle.getInitials(conversationName));
+            onlineDot.setVisibility(
+                    "GROUP".equals(conversation.type) ? View.GONE : View.VISIBLE
+            );
             title.setText(ConversationTitle.getDisplayTitle(
                     conversation,
                     itemView.getContext().getString(R.string.conversation_direct),
@@ -89,12 +101,41 @@ public final class ConversationAdapter
             ));
 
             preview.setText(getPreview(conversation.lastMessage));
+            preview.setTextColor(ContextCompat.getColor(
+                    itemView.getContext(),
+                    conversation.unreadCount > 0
+                            ? R.color.on_surface
+                            : R.color.on_surface_variant
+            ));
+            String conversationTime = formatConversationTime(conversation.lastMessage);
+            time.setText(conversationTime);
+            time.setVisibility(conversationTime.isEmpty() ? View.GONE : View.VISIBLE);
             if (conversation.unreadCount > 0) {
                 unreadCount.setText(String.valueOf(conversation.unreadCount));
                 unreadCount.setVisibility(View.VISIBLE);
             } else {
                 unreadCount.setVisibility(View.GONE);
             }
+        }
+
+        private String formatConversationTime(MessagePreviewDto message) {
+            if (message == null || message.serverTimeMs <= 0) {
+                return "";
+            }
+            Date date = new Date(message.serverTimeMs);
+            Calendar now = Calendar.getInstance();
+            Calendar sent = Calendar.getInstance();
+            sent.setTime(date);
+            if (now.get(Calendar.YEAR) == sent.get(Calendar.YEAR)
+                    && now.get(Calendar.DAY_OF_YEAR) == sent.get(Calendar.DAY_OF_YEAR)) {
+                return new SimpleDateFormat("HH:mm", Locale.getDefault()).format(date);
+            }
+            now.add(Calendar.DAY_OF_YEAR, -1);
+            if (now.get(Calendar.YEAR) == sent.get(Calendar.YEAR)
+                    && now.get(Calendar.DAY_OF_YEAR) == sent.get(Calendar.DAY_OF_YEAR)) {
+                return itemView.getContext().getString(R.string.conversation_time_yesterday);
+            }
+            return new SimpleDateFormat("dd/MM", Locale.getDefault()).format(date);
         }
 
         private String getPreview(MessagePreviewDto message) {

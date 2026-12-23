@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#ADC6FF</color>
+    <color name="on_primary">#002E69</color>
+    <color name="primary_container">#4B8EFF</color>
+    <color name="on_primary_container">#000E29</color>
+    <color name="secondary">#ADC6FF</color>
+    <color name="on_secondary">#112F5E</color>
+    <color name="secondary_container">#2E4879</color>
+    <color name="on_secondary_container">#9FB8F0</color>
+    <color name="tertiary">#FFB691</color>
+    <color name="on_tertiary">#552000</color>
+    <color name="tertiary_container">#E86D1D</color>
+    <color name="on_tertiary_container">#200800</color>
+    <color name="error">#FFB4AB</color>
+    <color name="on_error">#690005</color>
+    <color name="error_container">#93000A</color>
+    <color name="on_error_container">#FFDAD6</color>
+    <color name="error_border">#93000A</color>
+    <color name="surface">#10131A</color>
+    <color name="on_surface">#E0E2EC</color>
+    <color name="surface_variant">#414754</color>
+    <color name="on_surface_variant">#C1C6D6</color>
+    <color name="surface_container">#1C2027</color>
+    <color name="surface_container_low">#181C23</color>
+    <color name="surface_container_lowest">#0B0E15</color>
+    <color name="outline">#8B90A0</color>
+    <color name="outline_variant">#414754</color>
+    <color name="message_outgoing">#4B8EFF</color>
+    <color name="on_message_outgoing">#000E29</color>
+    <color name="message_incoming">#1C2027</color>
+    <color name="success">#2FBF71</color>
+</resources>

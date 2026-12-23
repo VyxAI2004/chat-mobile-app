@@ -18,6 +18,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.textfield.TextInputLayout;
 
 import java.io.IOException;
 import java.util.Collections;
@@ -26,6 +27,7 @@ import retrofit2.HttpException;
 import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.ChatWebSocketClient;
+import vn.edu.course.chat.ui.inbox.ConversationTitle;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.ui.SystemBarInsets;
 
@@ -81,6 +83,8 @@ public class ChatActivity extends AppCompatActivity {
         } else {
             title.setText(conversationTitle);
         }
+        TextView chatAvatar = findViewById(R.id.chat_avatar_initials);
+        chatAvatar.setText(ConversationTitle.getInitials(title.getText().toString()));
 
         findViewById(R.id.chat_back_button).setOnClickListener(view -> finish());
         progressBar = findViewById(R.id.chat_progress);
@@ -91,6 +95,17 @@ public class ChatActivity extends AppCompatActivity {
         messageInput = findViewById(R.id.message_input);
         sendButton = findViewById(R.id.send_message_button);
         attachmentButton = findViewById(R.id.attach_message_button);
+        findViewById(R.id.chat_call_button).setOnClickListener(view ->
+                Toast.makeText(this, R.string.feature_coming_soon, Toast.LENGTH_SHORT).show());
+        findViewById(R.id.chat_more_button).setOnClickListener(view ->
+                Toast.makeText(this, R.string.feature_coming_soon, Toast.LENGTH_SHORT).show());
+        TextInputLayout messageInputLayout = findViewById(R.id.message_input_layout);
+        messageInputLayout.setEndIconOnClickListener(view -> {
+            int selection = messageInput.getSelectionEnd();
+            String emoji = "😊";
+            messageInput.getText().replace(selection, selection, emoji);
+            messageInput.setSelection(selection + emoji.length());
+        });
 
         imagePicker = registerForActivityResult(
                 new ActivityResultContracts.GetContent(),
@@ -130,7 +145,7 @@ public class ChatActivity extends AppCompatActivity {
             );
             renderState();
             if (messages != null && !messages.isEmpty()) {
-                messagesList.scrollToPosition(messages.size() - 1);
+                messagesList.scrollToPosition(messageAdapter.getItemCount() - 1);
             }
         });
         chatViewModel.getError().observe(this, error -> {

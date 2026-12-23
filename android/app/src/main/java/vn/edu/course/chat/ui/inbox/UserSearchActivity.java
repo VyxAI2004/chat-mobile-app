@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ProgressBar;
@@ -29,6 +30,7 @@ import java.util.Set;
 import retrofit2.HttpException;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.UserDto;
+import vn.edu.course.chat.ui.BottomNavHelper;
 import vn.edu.course.chat.ui.SystemBarInsets;
 import vn.edu.course.chat.ui.chat.ChatActivity;
 
@@ -48,6 +50,7 @@ public class UserSearchActivity extends AppCompatActivity {
     private TextView recentLabel;
     private TextView selectedSummary;
     private TextView emptyState;
+    private TextView allFriendsLabel;
     private View errorPanel;
     private UserSearchAdapter userAdapter;
     private UserSearchViewModel viewModel;
@@ -57,6 +60,11 @@ public class UserSearchActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_user_search);
         SystemBarInsets.applyTopInset(findViewById(R.id.user_search_header));
+        BottomNavHelper.attach(
+                this,
+                findViewById(R.id.search_bottom_nav),
+                R.id.nav_contacts
+        );
 
         title = findViewById(R.id.user_search_title);
         phoneInputLayout = findViewById(R.id.search_phone_layout);
@@ -73,6 +81,7 @@ public class UserSearchActivity extends AppCompatActivity {
         recentLabel = findViewById(R.id.group_recent_label);
         selectedSummary = findViewById(R.id.group_selected_summary);
         emptyState = findViewById(R.id.search_empty_state);
+        allFriendsLabel = findViewById(R.id.all_friends_label);
         errorPanel = findViewById(R.id.search_error_panel);
 
         findViewById(R.id.search_back_button).setOnClickListener(view -> finish());
@@ -131,6 +140,34 @@ public class UserSearchActivity extends AppCompatActivity {
         });
         Button retryButton = findViewById(R.id.search_retry_button);
         retryButton.setOnClickListener(view -> searchUsers());
+        findViewById(R.id.add_friend_button).setOnClickListener(view -> {
+            phoneInput.requestFocus();
+            InputMethodManager imm = (InputMethodManager) getSystemService(
+                    INPUT_METHOD_SERVICE
+            );
+            if (imm != null) {
+                imm.showSoftInput(phoneInput, InputMethodManager.SHOW_IMPLICIT);
+            }
+        });
+        View friendRequestSection = findViewById(R.id.friend_request_section);
+        Button acceptButton = findViewById(R.id.friend_request_accept_button);
+        Button declineButton = findViewById(R.id.friend_request_decline_button);
+        acceptButton.setOnClickListener(view -> {
+            acceptButton.setText(R.string.friend_request_accepted);
+            acceptButton.setEnabled(false);
+            declineButton.setVisibility(View.GONE);
+        });
+        declineButton.setOnClickListener(view ->
+                friendRequestSection.setVisibility(View.GONE));
+        View.OnClickListener comingSoon = view -> Toast.makeText(
+                this, R.string.feature_coming_soon, Toast.LENGTH_SHORT
+        ).show();
+        for (int chatButtonId : new int[]{
+                R.id.online_chat_1, R.id.online_chat_2,
+                R.id.online_chat_3, R.id.online_chat_4
+        }) {
+            findViewById(chatButtonId).setOnClickListener(comingSoon);
+        }
     }
 
     private void toggleGroupMode() {
@@ -224,7 +261,7 @@ public class UserSearchActivity extends AppCompatActivity {
             selectedNames.add(user.displayName);
         }
 
-        title.setText(groupMode ? R.string.create_group : R.string.search_users_title);
+        title.setText(groupMode ? R.string.create_group : R.string.contacts);
         groupModeButton.setText(groupMode ? R.string.cancel : R.string.create_group);
         groupModeButton.setEnabled(!creating);
         groupNameLayout.setVisibility(groupMode ? View.VISIBLE : View.GONE);
@@ -255,6 +292,7 @@ public class UserSearchActivity extends AppCompatActivity {
         usersList.setVisibility(!loading && searchError == null && hasDisplayedUsers
                 ? View.VISIBLE
                 : View.GONE);
+        allFriendsLabel.setVisibility(usersList.getVisibility());
         errorPanel.setVisibility(!loading && searchError != null
                 ? View.VISIBLE
                 : View.GONE);
