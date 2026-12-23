@@ -112,6 +112,19 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
         return displayItems.size();
     }
 
+    public int findPositionForMessageId(String messageId) {
+        if (messageId == null) {
+            return RecyclerView.NO_POSITION;
+        }
+        for (int index = 0; index < displayItems.size(); index++) {
+            Object item = displayItems.get(index);
+            if (item instanceof MessageDto && messageId.equals(((MessageDto) item).id)) {
+                return index;
+            }
+        }
+        return RecyclerView.NO_POSITION;
+    }
+
     public void setMessages(List<MessageDto> items, String userId) {
         messages.clear();
         messages.addAll(items);

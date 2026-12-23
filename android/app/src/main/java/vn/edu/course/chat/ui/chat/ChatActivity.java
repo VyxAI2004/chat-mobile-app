@@ -80,6 +80,7 @@ public class ChatActivity extends AppCompatActivity {
     private ActivityResultLauncher<String> filePicker;
     private ActivityResultLauncher<String> audioPermissionLauncher;
     private ActivityResultLauncher<String[]> locationPermissionLauncher;
+    private ActivityResultLauncher<Intent> chatInfoLauncher;
     private MediaRecorder mediaRecorder;
     private File activeRecordingFile;
     private long recordingStartMs;
@@ -135,7 +136,7 @@ public class ChatActivity extends AppCompatActivity {
         sendButton = findViewById(R.id.send_message_button);
         attachmentButton = findViewById(R.id.attach_message_button);
         findViewById(R.id.chat_call_button).setOnClickListener(view -> startVoiceCall());
-        findViewById(R.id.chat_more_button).setOnClickListener(this::showChatMoreOptions);
+        findViewById(R.id.chat_more_button).setOnClickListener(view -> openChatInfoScreen());
         TextInputLayout messageInputLayout = findViewById(R.id.message_input_layout);
         messageInputLayout.setEndIconOnClickListener(view -> {
             int selection = messageInput.getSelectionEnd();
@@ -190,6 +191,27 @@ public class ChatActivity extends AppCompatActivity {
                                 R.string.location_permission_denied,
                                 Toast.LENGTH_LONG
                         ).show();
+                    }
+                }
+        );
+        chatInfoLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() != RESULT_OK || result.getData() == null) {
+                        return;
+                    }
+                    Intent data = result.getData();
+                    if (data.getBooleanExtra(ChatInfoActivity.RESULT_REQUEST_REFRESH, false)) {
+                        chatViewModel.loadMessages(currentConversationId);
+                    }
+                    String targetMessageId = data.getStringExtra(
+                            ChatInfoActivity.RESULT_SCROLL_TO_MESSAGE_ID
+                    );
+                    if (targetMessageId != null) {
+                        int position = messageAdapter.findPositionForMessageId(targetMessageId);
+                        if (position != RecyclerView.NO_POSITION) {
+                            messagesList.scrollToPosition(position);
+                        }
                     }
                 }
         );
@@ -329,47 +351,18 @@ public class ChatActivity extends AppCompatActivity {
         startActivity(dialIntent);
     }
 
-    private void showChatMoreOptions(View anchor) {
-        android.widget.PopupMenu popupMenu = new android.widget.PopupMenu(this, anchor);
-        popupMenu.getMenu().add(R.string.chat_option_refresh).setOnMenuItemClickListener(item -> {
-            chatViewModel.loadMessages(currentConversationId);
-            return true;
-        });
-        popupMenu.getMenu().add(R.string.chat_option_info).setOnMenuItemClickListener(item -> {
-            showConversationInfoDialog();
-            return true;
-        });
-        popupMenu.show();
-    }
-
-    private void showConversationInfoDialog() {
-        List<MessageDto> currentMessages = chatViewModel.getMessages().getValue();
-        int messageCount = currentMessages == null ? 0 : currentMessages.size();
-        String typeLabel = getString(
-                groupConversation ? R.string.chat_type_group : R.string.chat_type_direct
+    private void openChatInfoScreen() {
+        Intent intent = new Intent(this, ChatInfoActivity.class);
+        intent.putExtra(ChatInfoActivity.EXTRA_CONVERSATION_ID, currentConversationId);
+        intent.putExtra(ChatInfoActivity.EXTRA_CONVERSATION_TITLE, currentConversationTitle);
+        intent.putExtra(
+                ChatInfoActivity.EXTRA_CONVERSATION_TYPE,
+                groupConversation ? "GROUP" : "DIRECT"
         );
-        String body;
-        if (!groupConversation && peerPhone != null && !peerPhone.trim().isEmpty()) {
-            body = getString(
-                    R.string.chat_info_body_with_phone,
-                    currentConversationTitle,
-                    peerPhone.trim(),
-                    typeLabel,
-                    messageCount
-            );
-        } else {
-            body = getString(
-                    R.string.chat_info_body,
-                    currentConversationTitle,
-                    typeLabel,
-                    messageCount
-            );
+        if (peerPhone != null) {
+            intent.putExtra(ChatInfoActivity.EXTRA_PEER_PHONE, peerPhone);
         }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.chat_info_title)
-                .setMessage(body)
-                .setPositiveButton(android.R.string.ok, null)
-                .show();
+        chatInfoLauncher.launch(intent);
     }
 
     private void playNotificationSoundIfEnabled() {

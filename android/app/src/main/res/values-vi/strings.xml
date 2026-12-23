@@ -176,4 +176,11 @@
     <string name="chat_info_body_with_phone">Tên: %1$s\nSố điện thoại: %2$s\nLoại: %3$s\nSố tin nhắn đã tải: %4$d</string>
     <string name="chat_type_direct">Trò chuyện 1-1</string>
     <string name="chat_type_group">Trò chuyện nhóm</string>
+    <string name="chat_option_refresh_short">Làm mới</string>
+    <string name="chat_search_messages">Tìm kiếm trong cuộc trò chuyện</string>
+    <string name="chat_search_messages_hint">Tìm nội dung tin nhắn hoặc tệp...</string>
+    <string name="chat_search_no_results">Không tìm thấy tin nhắn phù hợp.</string>
+    <string name="chat_info_section_actions">Chi tiết &amp; công cụ</string>
+    <string name="chat_info_total_messages">Tin nhắn đã tải</string>
+    <string name="chat_info_shared_media">Ảnh, tệp &amp; tin nhắn thoại</string>
 </resources>

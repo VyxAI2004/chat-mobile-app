@@ -176,4 +176,11 @@
     <string name="chat_info_body_with_phone">Name: %1$s\nPhone: %2$s\nType: %3$s\nMessages loaded: %4$d</string>
     <string name="chat_type_direct">Direct chat</string>
     <string name="chat_type_group">Group chat</string>
+    <string name="chat_option_refresh_short">Refresh</string>
+    <string name="chat_search_messages">Search in conversation</string>
+    <string name="chat_search_messages_hint">Search messages or files...</string>
+    <string name="chat_search_no_results">No matching messages found.</string>
+    <string name="chat_info_section_actions">Chat details &amp; tools</string>
+    <string name="chat_info_total_messages">Messages loaded</string>
+    <string name="chat_info_shared_media">Photos, files &amp; audio</string>
 </resources>
