@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.MediaPlayer;
 import android.net.Uri;
 import android.widget.ImageView;
 
@@ -34,6 +35,9 @@ public final class MediaContentLoader {
     private final ApiService apiService;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private final android.util.LruCache<String, Bitmap> bitmapCache;
+    private final Object audioLock = new Object();
+    private MediaPlayer activeAudioPlayer;
+    private String activeAudioUrl;
 
     public MediaContentLoader(Context context, ApiService apiService) {
         applicationContext = context.getApplicationContext();
@@ -115,7 +119,62 @@ public final class MediaContentLoader {
         });
     }
 
+    public void toggleAudioPlayback(
+            Activity activity,
+            String mediaUrl,
+            OpenFileErrorListener errorListener
+    ) {
+        synchronized (audioLock) {
+            if (activeAudioPlayer != null && mediaUrl.equals(activeAudioUrl)) {
+                stopActiveAudioLocked();
+                return;
+            }
+            stopActiveAudioLocked();
+        }
+
+        executor.execute(() -> {
+            try {
+                File file = getCachedMedia(mediaUrl);
+                MediaPlayer player = new MediaPlayer();
+                player.setDataSource(file.getAbsolutePath());
+                player.prepare();
+                player.setOnCompletionListener(mp -> {
+                    synchronized (audioLock) {
+                        if (activeAudioPlayer == mp) {
+                            stopActiveAudioLocked();
+                        }
+                    }
+                });
+                synchronized (audioLock) {
+                    stopActiveAudioLocked();
+                    activeAudioPlayer = player;
+                    activeAudioUrl = mediaUrl;
+                    player.start();
+                }
+            } catch (IOException | IllegalArgumentException | IllegalStateException error) {
+                activity.runOnUiThread(() -> errorListener.onError(error));
+            }
+        });
+    }
+
+    private void stopActiveAudioLocked() {
+        if (activeAudioPlayer != null) {
+            try {
+                if (activeAudioPlayer.isPlaying()) {
+                    activeAudioPlayer.stop();
+                }
+            } catch (IllegalStateException ignored) {
+            }
+            activeAudioPlayer.release();
+            activeAudioPlayer = null;
+            activeAudioUrl = null;
+        }
+    }
+
     public void close() {
+        synchronized (audioLock) {
+            stopActiveAudioLocked();
+        }
         executor.shutdownNow();
         bitmapCache.evictAll();
     }

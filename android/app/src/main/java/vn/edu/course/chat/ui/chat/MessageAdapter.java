@@ -1,6 +1,9 @@
 package vn.edu.course.chat.ui.chat;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -294,6 +297,12 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                 messageText.setOnClickListener(view -> {
                     if ("FILE".equals(message.type) && message.mediaUrl != null) {
                         openMedia(message);
+                    } else if ("AUDIO".equals(message.type) && message.mediaUrl != null) {
+                        playAudio(message);
+                    } else if ("LOCATION".equals(message.type)
+                            && message.latitude != null
+                            && message.longitude != null) {
+                        openLocation(message.latitude, message.longitude);
                     } else {
                         adapter.toggleTimestamp(message);
                     }
@@ -311,6 +320,47 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
             );
         }
 
+        private void playAudio(MessageDto message) {
+            mediaContentLoader.toggleAudioPlayback(activity, message.mediaUrl, error ->
+                    Toast.makeText(
+                            activity,
+                            R.string.voice_play_error,
+                            Toast.LENGTH_LONG
+                    ).show()
+            );
+        }
+
+        private void openLocation(double latitude, double longitude) {
+            String geoUri = String.format(
+                    Locale.US,
+                    "geo:%f,%f?q=%f,%f",
+                    latitude,
+                    longitude,
+                    latitude,
+                    longitude
+            );
+            Intent mapIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(geoUri));
+            try {
+                activity.startActivity(mapIntent);
+            } catch (ActivityNotFoundException error) {
+                String webUrl = String.format(
+                        Locale.US,
+                        "https://maps.google.com/?q=%f,%f",
+                        latitude,
+                        longitude
+                );
+                try {
+                    activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(webUrl)));
+                } catch (ActivityNotFoundException fallbackError) {
+                    Toast.makeText(
+                            activity,
+                            R.string.location_open_error,
+                            Toast.LENGTH_LONG
+                    ).show();
+                }
+            }
+        }
+
         private String getMessageText(MessageDto message) {
             if ("TEXT".equals(message.type) && message.text != null) {
                 return message.text;
@@ -319,6 +369,12 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                 return itemView.getContext().getString(R.string.message_image_preview);
             }
             if ("AUDIO".equals(message.type)) {
+                if (message.durationMs != null && message.durationMs > 0) {
+                    return itemView.getContext().getString(
+                            R.string.message_audio_format,
+                            formatDurationMs(message.durationMs)
+                    );
+                }
                 return itemView.getContext().getString(R.string.message_audio_preview);
             }
             if ("FILE".equals(message.type)) {
@@ -327,9 +383,23 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                         : message.fileName;
             }
             if ("LOCATION".equals(message.type)) {
+                if (message.latitude != null && message.longitude != null) {
+                    return itemView.getContext().getString(
+                            R.string.message_location_format,
+                            message.latitude,
+                            message.longitude
+                    );
+                }
                 return itemView.getContext().getString(R.string.message_location_preview);
             }
             return itemView.getContext().getString(R.string.message_unknown_preview);
         }
+    }
+
+    static String formatDurationMs(long durationMs) {
+        long totalSeconds = Math.max(0L, durationMs / 1000L);
+        long minutes = totalSeconds / 60L;
+        long seconds = totalSeconds % 60L;
+        return String.format(Locale.US, "%d:%02d", minutes, seconds);
     }
 }

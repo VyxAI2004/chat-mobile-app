@@ -14,7 +14,9 @@ import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 
+import okhttp3.MediaType;
 import okhttp3.MultipartBody;
+import okhttp3.RequestBody;
 
 public final class MediaUploadFile {
     private static final Set<String> SUPPORTED_MIME_TYPES = Collections.unmodifiableSet(
@@ -74,6 +76,26 @@ public final class MediaUploadFile {
                 mimeType,
                 contentLength
         );
+        MultipartBody.Part part = MultipartBody.Part.createFormData(
+                "file",
+                fileName,
+                requestBody
+        );
+        return new MediaUploadFile(fileName, mimeType, part);
+    }
+
+    public static MediaUploadFile fromFile(File file, String mimeType) throws IOException {
+        if (file == null || !file.isFile() || file.length() <= 0) {
+            throw new IOException("Recorded media file is missing or empty.");
+        }
+        if (mimeType == null || !SUPPORTED_MIME_TYPES.contains(mimeType)) {
+            throw new IllegalArgumentException("Unsupported media type.");
+        }
+        String fileName = sanitizeFileName(file.getName());
+        if (!hasExtension(fileName)) {
+            fileName += "." + extensionForMimeType(mimeType);
+        }
+        RequestBody requestBody = RequestBody.create(file, MediaType.parse(mimeType));
         MultipartBody.Part part = MultipartBody.Part.createFormData(
                 "file",
                 fileName,

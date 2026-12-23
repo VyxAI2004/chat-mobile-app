@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -279,6 +280,83 @@ public class ChatViewModel extends AndroidViewModel {
                     }
             );
         });
+    }
+
+    public void sendAudioMessage(File audioFile, long durationMs) {
+        if (sending.getValue() != null && sending.getValue()) {
+            return;
+        }
+        if (audioFile == null || !audioFile.isFile()) {
+            sendError.setValue(new IllegalArgumentException("Audio recording is missing."));
+            return;
+        }
+        sending.setValue(true);
+        sendError.setValue(null);
+        mediaPreparationExecutor.execute(() -> {
+            MediaUploadFile mediaFile;
+            try {
+                mediaFile = MediaUploadFile.fromFile(audioFile, "audio/mp4");
+            } catch (IOException | IllegalArgumentException error) {
+                sending.postValue(false);
+                sendError.postValue(error);
+                return;
+            }
+            conversationRepository.sendMediaMessage(
+                    conversationId,
+                    UUID.randomUUID().toString(),
+                    "AUDIO",
+                    mediaFile,
+                    Math.max(0L, durationMs),
+                    new ConversationRepository.MessageCallback() {
+                        @Override
+                        public void onSuccess(MessageDto message) {
+                            audioFile.delete();
+                            sending.postValue(false);
+                            if (currentUserId == null) {
+                                currentUserId = message.senderId;
+                            }
+                            addMessage(message);
+                        }
+
+                        @Override
+                        public void onError(Throwable requestError) {
+                            audioFile.delete();
+                            sending.postValue(false);
+                            sendError.postValue(requestError);
+                        }
+                    }
+            );
+        });
+    }
+
+    public void sendLocationMessage(double latitude, double longitude) {
+        if (sending.getValue() != null && sending.getValue()) {
+            return;
+        }
+        sending.setValue(true);
+        sendError.setValue(null);
+        conversationRepository.sendLocationMessage(
+                conversationId,
+                UUID.randomUUID().toString(),
+                latitude,
+                longitude,
+                new ConversationRepository.MessageCallback() {
+                    @Override
+                    public void onSuccess(MessageDto message) {
+                        sending.postValue(false);
+                        if (currentUserId == null) {
+                            currentUserId = message.senderId;
+                        }
+                        addMessage(message);
+                    }
+
+                    @Override
+                    public void onError(Throwable requestError) {
+                        sending.postValue(false);
+                        sendError.postValue(requestError);
+                    }
+                }
+        );
     }
 
     private void loadConversationMessages() {

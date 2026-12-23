@@ -1,6 +1,16 @@
 package vn.edu.course.chat.ui.chat;
 
+import android.Manifest;
+import android.annotation.SuppressLint;
+import android.content.pm.PackageManager;
+import android.location.Location;
+import android.location.LocationManager;
+import android.media.MediaRecorder;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
@@ -12,7 +22,11 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
+import androidx.core.location.LocationManagerCompat;
+import androidx.core.os.CancellationSignal;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -20,8 +34,11 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputLayout;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 
 import retrofit2.HttpException;
 import vn.edu.course.chat.ChatApp;
@@ -52,6 +69,15 @@ public class ChatActivity extends AppCompatActivity {
     private MediaContentLoader mediaContentLoader;
     private ActivityResultLauncher<String> imagePicker;
     private ActivityResultLauncher<String> filePicker;
+    private ActivityResultLauncher<String> audioPermissionLauncher;
+    private ActivityResultLauncher<String[]> locationPermissionLauncher;
+    private MediaRecorder mediaRecorder;
+    private File activeRecordingFile;
+    private long recordingStartMs;
+    private AlertDialog recordingDialog;
+    private final Handler recordingTimerHandler = new Handler(Looper.getMainLooper());
+    private Runnable recordingTimerRunnable;
+    private CancellationSignal locationCancellationSignal;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -120,6 +146,39 @@ public class ChatActivity extends AppCompatActivity {
                 uri -> {
                     if (uri != null) {
                         chatViewModel.sendMediaMessage(uri, MESSAGE_TYPE_FILE);
+                    }
+                }
+        );
+        audioPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                granted -> {
+                    if (Boolean.TRUE.equals(granted)) {
+                        startVoiceRecordingDialog();
+                    } else {
+                        Toast.makeText(
+                                this,
+                                R.string.voice_permission_denied,
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+                }
+        );
+        locationPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestMultiplePermissions(),
+                results -> {
+                    boolean granted = Boolean.TRUE.equals(
+                            results.get(Manifest.permission.ACCESS_FINE_LOCATION)
+                    ) || Boolean.TRUE.equals(
+                            results.get(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    );
+                    if (granted) {
+                        shareCurrentLocation();
+                    } else {
+                        Toast.makeText(
+                                this,
+                                R.string.location_permission_denied,
+                                Toast.LENGTH_LONG
+                        ).show();
                     }
                 }
         );
@@ -221,6 +280,11 @@ public class ChatActivity extends AppCompatActivity {
 
     @Override
     protected void onStop() {
+        cancelVoiceRecording();
+        if (locationCancellationSignal != null) {
+            locationCancellationSignal.cancel();
+            locationCancellationSignal = null;
+        }
         if (chatViewModel != null) {
             chatViewModel.stopRealtime();
         }
@@ -229,6 +293,7 @@ public class ChatActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        cancelVoiceRecording();
         if (mediaContentLoader != null) {
             mediaContentLoader.close();
         }
@@ -245,7 +310,209 @@ public class ChatActivity extends AppCompatActivity {
             filePicker.launch("*/*");
             return true;
         });
+        popupMenu.getMenu().add(R.string.send_voice).setOnMenuItemClickListener(item -> {
+            requestVoiceMessage();
+            return true;
+        });
+        popupMenu.getMenu().add(R.string.send_location).setOnMenuItemClickListener(item -> {
+            requestLocationShare();
+            return true;
+        });
         popupMenu.show();
+    }
+
+    private void requestVoiceMessage() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED) {
+            startVoiceRecordingDialog();
+        } else {
+            audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);
+        }
+    }
+
+    private void startVoiceRecordingDialog() {
+        cancelVoiceRecording();
+        try {
+            File outputFile = File.createTempFile("voice-", ".m4a", getCacheDir());
+            MediaRecorder recorder = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                    ? new MediaRecorder(this)
+                    : new MediaRecorder();
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            recorder.setAudioSamplingRate(44100);
+            recorder.setAudioEncodingBitRate(96000);
+            recorder.setOutputFile(outputFile.getAbsolutePath());
+            recorder.prepare();
+            recorder.start();
+
+            mediaRecorder = recorder;
+            activeRecordingFile = outputFile;
+            recordingStartMs = SystemClock.elapsedRealtime();
+
+            recordingDialog = new AlertDialog.Builder(this)
+                    .setTitle(R.string.voice_recording_title)
+                    .setMessage(getString(R.string.voice_recording_status, "0:00"))
+                    .setCancelable(false)
+                    .setNegativeButton(R.string.cancel, (dialog, which) -> cancelVoiceRecording())
+                    .setPositiveButton(R.string.voice_stop_and_send, (dialog, which) ->
+                            finishVoiceRecordingAndSend())
+                    .show();
+
+            recordingTimerRunnable = new Runnable() {
+                @Override
+                public void run() {
+                    if (recordingDialog != null && recordingDialog.isShowing()) {
+                        long elapsed = SystemClock.elapsedRealtime() - recordingStartMs;
+                        recordingDialog.setMessage(getString(
+                                R.string.voice_recording_status,
+                                MessageAdapter.formatDurationMs(elapsed)
+                        ));
+                        recordingTimerHandler.postDelayed(this, 500L);
+                    }
+                }
+            };
+            recordingTimerHandler.postDelayed(recordingTimerRunnable, 500L);
+        } catch (IOException | RuntimeException error) {
+            cancelVoiceRecording();
+            Toast.makeText(this, R.string.voice_record_error, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void finishVoiceRecordingAndSend() {
+        stopRecordingTimer();
+        MediaRecorder recorder = mediaRecorder;
+        File outputFile = activeRecordingFile;
+        long durationMs = Math.max(1000L, SystemClock.elapsedRealtime() - recordingStartMs);
+        mediaRecorder = null;
+        activeRecordingFile = null;
+        recordingDialog = null;
+
+        if (recorder != null) {
+            try {
+                recorder.stop();
+            } catch (RuntimeException error) {
+                recorder.release();
+                if (outputFile != null) {
+                    outputFile.delete();
+                }
+                Toast.makeText(this, R.string.voice_record_error, Toast.LENGTH_LONG).show();
+                return;
+            }
+            recorder.release();
+        }
+        if (outputFile != null && outputFile.isFile() && outputFile.length() > 0) {
+            chatViewModel.sendAudioMessage(outputFile, durationMs);
+        } else {
+            Toast.makeText(this, R.string.voice_record_error, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void cancelVoiceRecording() {
+        stopRecordingTimer();
+        if (recordingDialog != null) {
+            recordingDialog.dismiss();
+            recordingDialog = null;
+        }
+        if (mediaRecorder != null) {
+            try {
+                mediaRecorder.stop();
+            } catch (RuntimeException ignored) {
+            }
+            mediaRecorder.release();
+            mediaRecorder = null;
+        }
+        if (activeRecordingFile != null) {
+            activeRecordingFile.delete();
+            activeRecordingFile = null;
+        }
+    }
+
+    private void stopRecordingTimer() {
+        if (recordingTimerRunnable != null) {
+            recordingTimerHandler.removeCallbacks(recordingTimerRunnable);
+            recordingTimerRunnable = null;
+        }
+    }
+
+    private void requestLocationShare() {
+        boolean hasFine = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED;
+        boolean hasCoarse = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED;
+        if (hasFine || hasCoarse) {
+            shareCurrentLocation();
+        } else {
+            locationPermissionLauncher.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+            });
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void shareCurrentLocation() {
+        LocationManager locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
+        if (locationManager == null) {
+            Toast.makeText(this, R.string.location_unavailable, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        Location bestLocation = null;
+        List<String> providers = locationManager.getProviders(true);
+        for (String provider : providers) {
+            Location candidate = locationManager.getLastKnownLocation(provider);
+            if (candidate == null) {
+                continue;
+            }
+            if (bestLocation == null || candidate.getAccuracy() < bestLocation.getAccuracy()) {
+                bestLocation = candidate;
+            }
+        }
+        if (bestLocation != null) {
+            chatViewModel.sendLocationMessage(
+                    bestLocation.getLatitude(),
+                    bestLocation.getLongitude()
+            );
+            return;
+        }
+
+        String provider = locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                ? LocationManager.GPS_PROVIDER
+                : (locationManager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+                ? LocationManager.NETWORK_PROVIDER
+                : null);
+        if (provider == null) {
+            Toast.makeText(this, R.string.location_unavailable, Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        locationCancellationSignal = new CancellationSignal();
+        LocationManagerCompat.getCurrentLocation(
+                locationManager,
+                provider,
+                locationCancellationSignal,
+                ContextCompat.getMainExecutor(this),
+                location -> {
+                    locationCancellationSignal = null;
+                    if (location != null) {
+                        chatViewModel.sendLocationMessage(
+                                location.getLatitude(),
+                                location.getLongitude()
+                        );
+                    } else {
+                        Toast.makeText(
+                                this,
+                                R.string.location_unavailable,
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+                }
+        );
     }
 
     private void sendCurrentMessage() {

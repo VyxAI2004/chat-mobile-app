@@ -360,6 +360,17 @@ public final class ConversationRepository {
             MediaUploadFile mediaFile,
             MessageCallback callback
     ) {
+        sendMediaMessage(conversationId, clientId, messageType, mediaFile, null, callback);
+    }
+
+    public void sendMediaMessage(
+            String conversationId,
+            String clientId,
+            String messageType,
+            MediaUploadFile mediaFile,
+            Long durationMs,
+            MessageCallback callback
+    ) {
         Objects.requireNonNull(callback, "callback");
         apiService.uploadMedia(mediaFile.part).enqueue(
                 new Callback<MediaUploadResponseDto>() {
@@ -390,6 +401,7 @@ public final class ConversationRepository {
                                 clientId,
                                 messageType,
                                 uploadedMedia,
+                                durationMs,
                                 callback
                         );
                     }
@@ -405,21 +417,54 @@ public final class ConversationRepository {
         );
     }
 
+    public void sendLocationMessage(
+            String conversationId,
+            String clientId,
+            double latitude,
+            double longitude,
+            MessageCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        CreateMessageRequestDto request = CreateMessageRequestDto.forLocation(
+                clientId,
+                latitude,
+                longitude
+        );
+        enqueueSendMessage(conversationId, request, callback);
+    }
+
     private void sendUploadedMediaMessage(
             String conversationId,
             String clientId,
             String messageType,
             MediaUploadResponseDto uploadedMedia,
+            Long durationMs,
             MessageCallback callback
     ) {
-        CreateMessageRequestDto request = new CreateMessageRequestDto(
-                clientId,
-                messageType,
-                null,
-                uploadedMedia.url,
-                uploadedMedia.fileName,
-                uploadedMedia.mimeType
-        );
+        CreateMessageRequestDto request = "AUDIO".equals(messageType)
+                ? CreateMessageRequestDto.forAudio(
+                        clientId,
+                        uploadedMedia.url,
+                        uploadedMedia.fileName,
+                        uploadedMedia.mimeType,
+                        durationMs
+                )
+                : new CreateMessageRequestDto(
+                        clientId,
+                        messageType,
+                        null,
+                        uploadedMedia.url,
+                        uploadedMedia.fileName,
+                        uploadedMedia.mimeType
+                );
+        enqueueSendMessage(conversationId, request, callback);
+    }
+
+    private void enqueueSendMessage(
+            String conversationId,
+            CreateMessageRequestDto request,
+            MessageCallback callback
+    ) {
         apiService.sendMessage(conversationId, request).enqueue(new Callback<MessageDto>() {
             @Override
             public void onResponse(
