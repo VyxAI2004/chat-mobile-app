@@ -103,4 +103,6 @@ android/           # client Android (đang phát triển)
 
 ## Khai báo sử dụng công cụ AI
 
-Thành viên nào merge đoạn mã nào phải giải thích được đoạn mã đó khi vấn đáp. Phần Android nếu tiếp tục dùng AI, nhóm sẽ bổ sung khai báo cụ thể tại đây trong lúc phát triển.
+Thành viên nào merge đoạn mã nào phải giải thích được đoạn mã đó khi vấn đáp.
+
+- **Android client**: Sử dụng công cụ AI hỗ trợ xây dựng và hoàn thiện luồng đăng ký tài khoản (`AuthActivity`, `AuthViewModel`, `AuthInputValidator`, `RegisterRequestDto`), lưu cấu hình giao diện/ngôn ngữ (`AppPreferences`), giữ trạng thái khi xoay màn hình (`InboxFilter`, `InboxViewModel`, `UserProfileViewModel`), gửi/nhận tin nhắn thoại (`AUDIO`) & chia sẻ vị trí (`LOCATION`), và bổ sung unit tests.
