@@ -21,6 +21,9 @@
     <string name="login_success">Signed in as %1$s.</string>
     <string name="session_restore_error">Could not restore your saved session. Please sign in again.</string>
     <string name="inbox_empty_state">No conversations yet.</string>
+    <string name="inbox_empty_unread">No unread conversations.</string>
+    <string name="inbox_empty_group">No group conversations yet.</string>
+    <string name="inbox_empty_search">No matching conversations found.</string>
     <string name="inbox_load_error">Could not load conversations. Check your connection and try again.</string>
     <string name="inbox_realtime_error">Live inbox updates are unavailable.</string>
     <string name="retry">Retry</string>

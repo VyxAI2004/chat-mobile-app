@@ -228,6 +228,21 @@ public class MainActivity extends AppCompatActivity {
         );
         conversationAdapter.setConversations(filtered);
         displayedConversationCount = filtered.size();
+        updateEmptyStateMessage();
+    }
+
+    private void updateEmptyStateMessage() {
+        String query = inboxViewModel.getSearchQuery().trim();
+        int mode = inboxViewModel.getFilterMode();
+        if (!query.isEmpty()) {
+            emptyState.setText(R.string.inbox_empty_search);
+        } else if (mode == InboxFilter.MODE_UNREAD) {
+            emptyState.setText(R.string.inbox_empty_unread);
+        } else if (mode == InboxFilter.MODE_GROUP) {
+            emptyState.setText(R.string.inbox_empty_group);
+        } else {
+            emptyState.setText(R.string.inbox_empty_state);
+        }
     }
 
     private void updateActiveFriends(List<ConversationListItemDto> conversations) {

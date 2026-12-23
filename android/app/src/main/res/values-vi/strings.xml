@@ -21,6 +21,9 @@
     <string name="login_success">Đăng nhập thành công với tài khoản %1$s.</string>
     <string name="session_restore_error">Không thể khôi phục phiên đăng nhập. Vui lòng đăng nhập lại.</string>
     <string name="inbox_empty_state">Chưa có cuộc trò chuyện nào.</string>
+    <string name="inbox_empty_unread">Không có cuộc trò chuyện chưa đọc.</string>
+    <string name="inbox_empty_group">Chưa có cuộc trò chuyện nhóm nào.</string>
+    <string name="inbox_empty_search">Không tìm thấy cuộc trò chuyện phù hợp.</string>
     <string name="inbox_load_error">Không thể tải cuộc trò chuyện. Hãy kiểm tra kết nối và thử lại.</string>
     <string name="inbox_realtime_error">Không thể cập nhật hội thoại trực tiếp.</string>
     <string name="retry">Thử lại</string>
