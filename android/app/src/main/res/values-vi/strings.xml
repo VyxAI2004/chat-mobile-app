@@ -154,4 +154,26 @@
     <string name="add_friend">Thêm bạn</string>
     <string name="friend_request_pending">1 chờ duyệt</string>
     <string name="logout_device">Đăng xuất khỏi thiết bị</string>
+    <string name="settings_sound_silent">Im lặng</string>
+    <string name="change_password_title">Đổi mật khẩu</string>
+    <string name="current_password_hint">Mật khẩu hiện tại</string>
+    <string name="new_password_hint">Mật khẩu mới (tối thiểu 8 ký tự)</string>
+    <string name="confirm_password_hint">Nhập lại mật khẩu mới</string>
+    <string name="password_mismatch">Mật khẩu mới không khớp.</string>
+    <string name="password_change_success">Đổi mật khẩu thành công.</string>
+    <string name="password_change_wrong_current">Mật khẩu hiện tại không đúng hoặc trùng mật khẩu cũ.</string>
+    <string name="password_change_error">Không thể đổi mật khẩu. Vui lòng thử lại.</string>
+    <string name="profile_share_title">Thẻ liên hệ của tôi</string>
+    <string name="profile_copy_phone">Sao chép SĐT</string>
+    <string name="profile_share_contact">Chia sẻ</string>
+    <string name="profile_phone_copied">Đã sao chép số điện thoại.</string>
+    <string name="profile_share_message">Kết nối với mình trên Ứng Dụng Chat: %1$s (%2$s)</string>
+    <string name="call_voice_direct_only">Gọi thoại chỉ hỗ trợ trong trò chuyện 1-1 có số điện thoại.</string>
+    <string name="chat_option_refresh">Làm mới tin nhắn</string>
+    <string name="chat_option_info">Thông tin hội thoại</string>
+    <string name="chat_info_title">Thông tin hội thoại</string>
+    <string name="chat_info_body">Tên: %1$s\nLoại: %2$s\nSố tin nhắn đã tải: %3$d</string>
+    <string name="chat_info_body_with_phone">Tên: %1$s\nSố điện thoại: %2$s\nLoại: %3$s\nSố tin nhắn đã tải: %4$d</string>
+    <string name="chat_type_direct">Trò chuyện 1-1</string>
+    <string name="chat_type_group">Trò chuyện nhóm</string>
 </resources>

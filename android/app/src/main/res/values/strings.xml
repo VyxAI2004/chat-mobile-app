@@ -154,4 +154,26 @@
     <string name="add_friend">Add friend</string>
     <string name="friend_request_pending">1 pending</string>
     <string name="logout_device">Log out of this device</string>
+    <string name="settings_sound_silent">Silent</string>
+    <string name="change_password_title">Change password</string>
+    <string name="current_password_hint">Current password</string>
+    <string name="new_password_hint">New password (min 8 chars)</string>
+    <string name="confirm_password_hint">Confirm new password</string>
+    <string name="password_mismatch">New passwords do not match.</string>
+    <string name="password_change_success">Password updated successfully.</string>
+    <string name="password_change_wrong_current">Current password is incorrect or unchanged.</string>
+    <string name="password_change_error">Could not update password. Please try again.</string>
+    <string name="profile_share_title">My contact card</string>
+    <string name="profile_copy_phone">Copy phone</string>
+    <string name="profile_share_contact">Share</string>
+    <string name="profile_phone_copied">Phone number copied.</string>
+    <string name="profile_share_message">Add me on Chat App: %1$s (%2$s)</string>
+    <string name="call_voice_direct_only">Voice call is only available in direct chats with a phone number.</string>
+    <string name="chat_option_refresh">Refresh messages</string>
+    <string name="chat_option_info">Conversation info</string>
+    <string name="chat_info_title">Conversation info</string>
+    <string name="chat_info_body">Name: %1$s\nType: %2$s\nMessages loaded: %3$d</string>
+    <string name="chat_info_body_with_phone">Name: %1$s\nPhone: %2$s\nType: %3$s\nMessages loaded: %4$d</string>
+    <string name="chat_type_direct">Direct chat</string>
+    <string name="chat_type_group">Group chat</string>
 </resources>
