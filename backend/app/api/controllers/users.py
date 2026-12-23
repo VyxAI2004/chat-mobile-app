@@ -1,10 +1,14 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response, status
 
 from app.api.dependencies.security import CurrentUser
 from app.api.dependencies.services import UserServiceDep
-from app.schemas.dto.user import UserResponse, UserUpdateRequest
+from app.schemas.dto.user import (
+    ChangePasswordRequest,
+    UserResponse,
+    UserUpdateRequest,
+)
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -34,3 +38,13 @@ def search_users(
     return service.search_users(
         current_user.id, phone=phone, q=q, limit=limit
     )
+
+
+@router.post("/me/password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    payload: ChangePasswordRequest,
+    current_user: CurrentUser,
+    service: UserServiceDep,
+) -> Response:
+    service.change_password(current_user.id, payload)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

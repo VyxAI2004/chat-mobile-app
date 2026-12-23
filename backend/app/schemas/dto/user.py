@@ -23,3 +23,10 @@ class UserUpdateRequest(BaseModel):
     status_text: str | None = Field(default=None, max_length=255)
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    model_config = ConfigDict(extra="forbid")

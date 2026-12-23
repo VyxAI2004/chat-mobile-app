@@ -60,6 +60,7 @@ class ConversationResponse(BaseModel):
 
 class ConversationPeerResponse(BaseModel):
     id: UUID
+    phone: str | None = None
     display_name: str
     avatar_url: str | None = None
 

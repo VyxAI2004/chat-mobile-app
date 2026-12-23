@@ -5,10 +5,15 @@ from uuid import UUID
 from fastapi import HTTPException, status
 
 from app.core.logger import service_boundary
+from app.core.security import get_password_hash, verify_password
 from app.core.unit_of_work import UnitOfWork
 from app.models.user import User
 from app.schemas.dto.auth import RegisterRequest
-from app.schemas.dto.user import UserResponse, UserUpdateRequest
+from app.schemas.dto.user import (
+    ChangePasswordRequest,
+    UserResponse,
+    UserUpdateRequest,
+)
 
 from .base import BaseService
 
@@ -58,3 +63,29 @@ class UserService(BaseService[User, RegisterRequest, UserUpdateRequest]):
                 limit=max(1, min(limit, 100)),
             )
             return [UserResponse.model_validate(user) for user in users]
+
+    @service_boundary("Change current user password")
+    def change_password(
+        self, user_id: UUID, payload: ChangePasswordRequest
+    ) -> None:
+        with self.uow:
+            user = self.uow.users.get(user_id)
+            if user is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="User not found",
+                )
+            if not verify_password(payload.current_password, user.password_hash):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Current password is incorrect",
+                )
+            if payload.current_password == payload.new_password:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="New password must be different from current password",
+                )
+            self.uow.users.update(
+                user,
+                {"password_hash": get_password_hash(payload.new_password)},
+            )
