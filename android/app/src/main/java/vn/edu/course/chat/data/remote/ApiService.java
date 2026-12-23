@@ -25,12 +25,16 @@ import vn.edu.course.chat.data.remote.dto.MarkReadRequestDto;
 import vn.edu.course.chat.data.remote.dto.MarkReadResponseDto;
 import vn.edu.course.chat.data.remote.dto.MediaUploadResponseDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.data.remote.dto.RegisterRequestDto;
 import vn.edu.course.chat.data.remote.dto.UpdateUserProfileRequestDto;
 import vn.edu.course.chat.data.remote.dto.UserDto;
 
 public interface ApiService {
     @POST("api/auth/login")
     Call<AuthResponseDto> login(@Body LoginRequestDto request);
+
+    @POST("api/auth/register")
+    Call<AuthResponseDto> register(@Body RegisterRequestDto request);
 
     @GET("api/conversations")
     Call<List<ConversationListItemDto>> getConversations();

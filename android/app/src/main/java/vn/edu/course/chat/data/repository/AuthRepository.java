@@ -11,6 +11,7 @@ import retrofit2.Response;
 import vn.edu.course.chat.data.remote.ApiService;
 import vn.edu.course.chat.data.remote.dto.AuthResponseDto;
 import vn.edu.course.chat.data.remote.dto.LoginRequestDto;
+import vn.edu.course.chat.data.remote.dto.RegisterRequestDto;
 import vn.edu.course.chat.session.TokenStore;
 
 public final class AuthRepository {
@@ -26,7 +27,23 @@ public final class AuthRepository {
         Objects.requireNonNull(callback, "callback");
 
         LoginRequestDto request = new LoginRequestDto(phone, password);
-        apiService.login(request).enqueue(new Callback<AuthResponseDto>() {
+        enqueueAuthCall(apiService.login(request), callback);
+    }
+
+    public void register(
+            String phone,
+            String password,
+            String displayName,
+            LoginCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+
+        RegisterRequestDto request = new RegisterRequestDto(phone, password, displayName);
+        enqueueAuthCall(apiService.register(request), callback);
+    }
+
+    private void enqueueAuthCall(Call<AuthResponseDto> call, LoginCallback callback) {
+        call.enqueue(new Callback<AuthResponseDto>() {
             @Override
             public void onResponse(
                     Call<AuthResponseDto> call,
@@ -45,7 +62,7 @@ public final class AuthRepository {
                         || authResponse.user.displayName == null
                         || authResponse.user.displayName.trim().isEmpty()) {
                     callback.onError(
-                            new IllegalStateException("Login response is missing required fields.")
+                            new IllegalStateException("Auth response is missing required fields.")
                     );
                     return;
                 }
