@@ -223,6 +223,9 @@ public class UserSearchActivity extends AppCompatActivity {
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_ID, result.conversationId);
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_TYPE, result.type);
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_TITLE, result.title);
+        if (result.peerUserId != null) {
+            intent.putExtra(ChatActivity.EXTRA_PEER_USER_ID, result.peerUserId);
+        }
         if (result.peerPhone != null) {
             intent.putExtra(ChatActivity.EXTRA_PEER_PHONE, result.peerPhone);
         }

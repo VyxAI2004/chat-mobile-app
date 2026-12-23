@@ -1,8 +1,9 @@
 package vn.edu.course.chat.ui.chat;
 
+import android.Manifest;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.graphics.drawable.GradientDrawable;
-import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -15,6 +16,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
@@ -35,6 +38,7 @@ public class ChatInfoActivity extends AppCompatActivity {
     public static final String EXTRA_CONVERSATION_ID = "conversation_id";
     public static final String EXTRA_CONVERSATION_TITLE = "conversation_title";
     public static final String EXTRA_CONVERSATION_TYPE = "conversation_type";
+    public static final String EXTRA_PEER_USER_ID = "peer_user_id";
     public static final String EXTRA_PEER_PHONE = "peer_phone";
     public static final String EXTRA_PEER_AVATAR_URL = "peer_avatar_url";
 
@@ -65,8 +69,12 @@ public class ChatInfoActivity extends AppCompatActivity {
     private TextView searchLabel;
     private TextView refreshLabel;
     private String currentConversationId;
+    private String displayTitle;
+    private String peerUserId;
     private String peerPhone;
+    private String peerAvatarUrl;
     private boolean groupConversation;
+    private ActivityResultLauncher<String> callAudioPermissionLauncher;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -82,13 +90,30 @@ public class ChatInfoActivity extends AppCompatActivity {
         currentConversationId = conversationId;
         String conversationTitle = getIntent().getStringExtra(EXTRA_CONVERSATION_TITLE);
         groupConversation = "GROUP".equals(getIntent().getStringExtra(EXTRA_CONVERSATION_TYPE));
+        peerUserId = getIntent().getStringExtra(EXTRA_PEER_USER_ID);
         peerPhone = getIntent().getStringExtra(EXTRA_PEER_PHONE);
+        peerAvatarUrl = getIntent().getStringExtra(EXTRA_PEER_AVATAR_URL);
 
-        String displayTitle = conversationTitle == null || conversationTitle.trim().isEmpty()
+        displayTitle = conversationTitle == null || conversationTitle.trim().isEmpty()
                 ? getString(groupConversation
                 ? R.string.conversation_untitled_group
                 : R.string.conversation_direct)
                 : conversationTitle.trim();
+
+        callAudioPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                granted -> {
+                    if (Boolean.TRUE.equals(granted)) {
+                        launchInAppCall();
+                    } else {
+                        Toast.makeText(
+                                this,
+                                R.string.voice_permission_denied,
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+                }
+        );
 
         headerView = findViewById(R.id.chat_info_header);
         scrollView = findViewById(R.id.chat_info_scroll);
@@ -106,7 +131,6 @@ public class ChatInfoActivity extends AppCompatActivity {
         searchLabel = findViewById(R.id.chat_info_label_search);
         refreshLabel = findViewById(R.id.chat_info_label_refresh);
         avatarView.setText(ConversationTitle.getInitials(displayTitle));
-        String peerAvatarUrl = getIntent().getStringExtra(EXTRA_PEER_AVATAR_URL);
         ((ChatApp) getApplication()).getAvatarLoader()
                 .loadAvatar(peerAvatarUrl, avatarImageView, avatarView);
         nameView.setText(displayTitle);
@@ -290,14 +314,25 @@ public class ChatInfoActivity extends AppCompatActivity {
     }
 
     private void startVoiceCall() {
-        if (groupConversation || peerPhone == null || peerPhone.trim().isEmpty()) {
+        if (groupConversation || peerUserId == null || peerUserId.trim().isEmpty()) {
             Toast.makeText(this, R.string.call_voice_direct_only, Toast.LENGTH_SHORT).show();
             return;
         }
-        Intent dialIntent = new Intent(
-                Intent.ACTION_DIAL,
-                Uri.parse("tel:" + peerPhone.trim())
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED) {
+            launchInAppCall();
+        } else {
+            callAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);
+        }
+    }
+
+    private void launchInAppCall() {
+        ((ChatApp) getApplication()).getCallManager().startOutgoingCall(
+                this,
+                currentConversationId,
+                peerUserId,
+                displayTitle,
+                peerAvatarUrl
         );
-        startActivity(dialIntent);
     }
 }

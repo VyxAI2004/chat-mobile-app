@@ -197,4 +197,23 @@
     <string name="chat_theme_pink">Soft pink</string>
     <string name="chat_theme_green">Soft green</string>
     <string name="chat_theme_yellow">Soft yellow</string>
+    <string name="call_status_calling">Calling…</string>
+    <string name="call_status_incoming">Incoming voice call…</string>
+    <string name="call_status_offline">User is currently offline.</string>
+    <string name="call_status_busy">User is on another call.</string>
+    <string name="call_status_declined">Call declined.</string>
+    <string name="call_status_no_answer">No answer.</string>
+    <string name="call_status_ended">Call ended.</string>
+    <string name="call_accept">Accept</string>
+    <string name="call_decline">Decline</string>
+    <string name="call_end">End</string>
+    <string name="call_mute">Mute</string>
+    <string name="call_speaker">Speaker</string>
+    <string name="call_log_missed_title">Missed call</string>
+    <string name="call_log_missed_subtitle">No answer</string>
+    <string name="call_log_voice_title">Voice call</string>
+    <string name="call_log_missed_bubble">Missed voice call</string>
+    <string name="call_log_completed_bubble">Voice call · %1$s</string>
+    <string name="call_log_missed_preview">📞 Missed call</string>
+    <string name="call_log_completed_preview">📞 Voice call · %1$s</string>
 </resources>

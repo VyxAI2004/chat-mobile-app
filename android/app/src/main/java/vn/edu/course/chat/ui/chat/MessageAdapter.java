@@ -3,6 +3,7 @@ package vn.edu.course.chat.ui.chat;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -30,10 +31,12 @@ import java.util.Set;
 
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.ui.call.CallLogFormatter;
 
 public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.ViewHolder> {
     private static final int VIEW_TYPE_MESSAGE = 0;
     private static final int VIEW_TYPE_DATE = 1;
+    private static final int VIEW_TYPE_CALL_LOG = 2;
 
     private final List<MessageDto> messages = new ArrayList<>();
     private final List<Object> displayItems = new ArrayList<>();
@@ -68,6 +71,11 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                     .inflate(R.layout.item_date_header, parent, false);
             return new DateHeaderViewHolder(itemView);
         }
+        if (viewType == VIEW_TYPE_CALL_LOG) {
+            View itemView = LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_call_log, parent, false);
+            return new CallLogViewHolder(itemView);
+        }
         View itemView = LayoutInflater.from(parent.getContext())
                 .inflate(R.layout.item_message, parent, false);
         return new MessageViewHolder(
@@ -92,6 +100,10 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
             return;
         }
         MessageDto message = (MessageDto) item;
+        if (holder instanceof CallLogViewHolder) {
+            ((CallLogViewHolder) holder).bind(message, currentUserId);
+            return;
+        }
         boolean showTimestampByDefault = lastTimestampKeys.contains(
                 timestampKey(message)
         );
@@ -109,9 +121,15 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
 
     @Override
     public int getItemViewType(int position) {
-        return displayItems.get(position) instanceof String
-                ? VIEW_TYPE_DATE
-                : VIEW_TYPE_MESSAGE;
+        Object item = displayItems.get(position);
+        if (item instanceof String) {
+            return VIEW_TYPE_DATE;
+        }
+        MessageDto message = (MessageDto) item;
+        if ("TEXT".equals(message.type) && CallLogFormatter.isCallLog(message.text)) {
+            return VIEW_TYPE_CALL_LOG;
+        }
+        return VIEW_TYPE_MESSAGE;
     }
 
     @Override
@@ -229,6 +247,60 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                     ? theme.secondaryTextColor
                     : ContextCompat.getColor(itemView.getContext(), R.color.on_surface_variant);
             dateSeparator.setTextColor(color);
+        }
+    }
+
+    static final class CallLogViewHolder extends RecyclerView.ViewHolder {
+        private final LinearLayout row;
+        private final ImageView icon;
+        private final TextView title;
+        private final TextView subtitle;
+
+        CallLogViewHolder(@NonNull View itemView) {
+            super(itemView);
+            row = itemView.findViewById(R.id.call_log_row);
+            icon = itemView.findViewById(R.id.call_log_icon);
+            title = itemView.findViewById(R.id.call_log_title);
+            subtitle = itemView.findViewById(R.id.call_log_subtitle);
+        }
+
+        void bind(MessageDto message, String currentUserId) {
+            boolean isOwnMessage = currentUserId != null
+                    && currentUserId.equals(message.senderId);
+            row.setGravity(isOwnMessage ? Gravity.END : Gravity.START);
+
+            boolean missed = CallLogFormatter.isMissedCall(message.text);
+            GradientDrawable badge = new GradientDrawable();
+            badge.setShape(GradientDrawable.OVAL);
+            if (missed) {
+                badge.setColor(0xFFFEE2E2);
+                icon.setBackground(badge);
+                icon.setColorFilter(0xFFDC2626);
+                title.setText(R.string.call_log_missed_title);
+                title.setTextColor(0xFFDC2626);
+            } else {
+                badge.setColor(0xFFDCFCE7);
+                icon.setBackground(badge);
+                icon.setColorFilter(0xFF16A34A);
+                title.setText(R.string.call_log_voice_title);
+                title.setTextColor(ContextCompat.getColor(
+                        itemView.getContext(),
+                        R.color.on_surface
+                ));
+            }
+
+            String timePart = message.serverTimeMs > 0
+                    ? new SimpleDateFormat("HH:mm", Locale.getDefault())
+                    .format(new Date(message.serverTimeMs))
+                    : "";
+            if (missed) {
+                String label = itemView.getContext().getString(R.string.call_log_missed_subtitle);
+                subtitle.setText(timePart.isEmpty() ? label : label + " · " + timePart);
+            } else {
+                long durationSec = CallLogFormatter.parseCompletedDurationSeconds(message.text);
+                String durationText = CallLogFormatter.formatDuration(durationSec);
+                subtitle.setText(timePart.isEmpty() ? durationText : durationText + " · " + timePart);
+            }
         }
     }
 

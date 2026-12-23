@@ -21,6 +21,7 @@ import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
 import vn.edu.course.chat.data.remote.dto.MessagePreviewDto;
+import vn.edu.course.chat.ui.call.CallLogFormatter;
 
 public final class ConversationAdapter
         extends RecyclerView.Adapter<ConversationAdapter.ConversationViewHolder> {
@@ -151,6 +152,12 @@ public final class ConversationAdapter
                 return itemView.getContext().getString(R.string.conversation_no_messages);
             }
             if ("TEXT".equals(message.type) && message.text != null && !message.text.isEmpty()) {
+                if (CallLogFormatter.isCallLog(message.text)) {
+                    return CallLogFormatter.formatInboxPreview(
+                            itemView.getContext(),
+                            message.text
+                    );
+                }
                 return message.text;
             }
             if ("IMAGE".equals(message.type)) {

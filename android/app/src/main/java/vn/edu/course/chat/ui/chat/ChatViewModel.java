@@ -205,6 +205,12 @@ public class ChatViewModel extends AndroidViewModel {
         }
     }
 
+    public void refreshMessagesIfLoaded() {
+        if (requestStarted && conversationId != null && currentUserId != null) {
+            refreshMessagesAfterReconnect();
+        }
+    }
+
     public void sendMessage(String text) {
         if (sending.getValue() != null && sending.getValue()) {
             return;

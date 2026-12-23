@@ -64,12 +64,14 @@ public class ChatActivity extends AppCompatActivity {
     public static final String EXTRA_CONVERSATION_ID = "conversation_id";
     public static final String EXTRA_CONVERSATION_TITLE = "conversation_title";
     public static final String EXTRA_CONVERSATION_TYPE = "conversation_type";
+    public static final String EXTRA_PEER_USER_ID = "peer_user_id";
     public static final String EXTRA_PEER_PHONE = "peer_phone";
     public static final String EXTRA_PEER_AVATAR_URL = "peer_avatar_url";
 
     private ChatViewModel chatViewModel;
     private String currentConversationId;
     private String currentConversationTitle;
+    private String peerUserId;
     private String peerPhone;
     private String peerAvatarUrl;
     private boolean groupConversation;
@@ -94,6 +96,7 @@ public class ChatActivity extends AppCompatActivity {
     private ActivityResultLauncher<String> imagePicker;
     private ActivityResultLauncher<String> filePicker;
     private ActivityResultLauncher<String> audioPermissionLauncher;
+    private ActivityResultLauncher<String> callAudioPermissionLauncher;
     private ActivityResultLauncher<String[]> locationPermissionLauncher;
     private ActivityResultLauncher<Intent> chatInfoLauncher;
     private MediaRecorder mediaRecorder;
@@ -117,6 +120,7 @@ public class ChatActivity extends AppCompatActivity {
             return;
         }
         currentConversationId = conversationId;
+        peerUserId = getIntent().getStringExtra(EXTRA_PEER_USER_ID);
         peerPhone = getIntent().getStringExtra(EXTRA_PEER_PHONE);
         peerAvatarUrl = getIntent().getStringExtra(EXTRA_PEER_AVATAR_URL);
 
@@ -192,6 +196,20 @@ public class ChatActivity extends AppCompatActivity {
                 granted -> {
                     if (Boolean.TRUE.equals(granted)) {
                         startVoiceRecordingDialog();
+                    } else {
+                        Toast.makeText(
+                                this,
+                                R.string.voice_permission_denied,
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+                }
+        );
+        callAudioPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(),
+                granted -> {
+                    if (Boolean.TRUE.equals(granted)) {
+                        launchInAppCall();
                     } else {
                         Toast.makeText(
                                 this,
@@ -373,6 +391,9 @@ public class ChatActivity extends AppCompatActivity {
         if (currentConversationId != null && messageAdapter != null) {
             applyChatTheme();
         }
+        if (chatViewModel != null) {
+            chatViewModel.refreshMessagesIfLoaded();
+        }
     }
 
     private void applyChatTheme() {
@@ -423,6 +444,7 @@ public class ChatActivity extends AppCompatActivity {
     @Override
     protected void onStart() {
         super.onStart();
+        ((ChatApp) getApplication()).getCallManager().ensureConnected();
         if (chatViewModel != null) {
             chatViewModel.startRealtime();
         }
@@ -451,15 +473,26 @@ public class ChatActivity extends AppCompatActivity {
     }
 
     private void startVoiceCall() {
-        if (groupConversation || peerPhone == null || peerPhone.trim().isEmpty()) {
+        if (groupConversation || peerUserId == null || peerUserId.trim().isEmpty()) {
             Toast.makeText(this, R.string.call_voice_direct_only, Toast.LENGTH_SHORT).show();
             return;
         }
-        Intent dialIntent = new Intent(
-                Intent.ACTION_DIAL,
-                Uri.parse("tel:" + peerPhone.trim())
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED) {
+            launchInAppCall();
+        } else {
+            callAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO);
+        }
+    }
+
+    private void launchInAppCall() {
+        ((ChatApp) getApplication()).getCallManager().startOutgoingCall(
+                this,
+                currentConversationId,
+                peerUserId,
+                currentConversationTitle,
+                peerAvatarUrl
         );
-        startActivity(dialIntent);
     }
 
     private void openChatInfoScreen() {
@@ -470,6 +503,9 @@ public class ChatActivity extends AppCompatActivity {
                 ChatInfoActivity.EXTRA_CONVERSATION_TYPE,
                 groupConversation ? "GROUP" : "DIRECT"
         );
+        if (peerUserId != null) {
+            intent.putExtra(ChatInfoActivity.EXTRA_PEER_USER_ID, peerUserId);
+        }
         if (peerPhone != null) {
             intent.putExtra(ChatInfoActivity.EXTRA_PEER_PHONE, peerPhone);
         }

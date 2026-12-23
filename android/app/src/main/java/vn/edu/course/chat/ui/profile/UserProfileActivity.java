@@ -344,6 +344,7 @@ public class UserProfileActivity extends AppCompatActivity {
     }
 
     private void logout() {
+        ((ChatApp) getApplication()).getCallManager().stopSession();
         try {
             ((ChatApp) getApplication()).getTokenStore().clearAccessToken();
         } catch (IOException error) {

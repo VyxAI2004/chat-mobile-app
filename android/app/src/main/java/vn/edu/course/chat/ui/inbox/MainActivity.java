@@ -168,6 +168,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onStart() {
         super.onStart();
         inboxViewModel.startRealtime();
+        ((ChatApp) getApplication()).getCallManager().ensureConnected();
     }
 
     @Override
@@ -267,6 +268,9 @@ public class MainActivity extends AppCompatActivity {
         Intent intent = new Intent(this, ChatActivity.class);
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_ID, conversation.id);
         intent.putExtra(ChatActivity.EXTRA_CONVERSATION_TYPE, conversation.type);
+        if (conversation.peerUser != null && conversation.peerUser.id != null) {
+            intent.putExtra(ChatActivity.EXTRA_PEER_USER_ID, conversation.peerUser.id);
+        }
         if (conversation.peerUser != null && conversation.peerUser.phone != null) {
             intent.putExtra(ChatActivity.EXTRA_PEER_PHONE, conversation.peerUser.phone);
         }

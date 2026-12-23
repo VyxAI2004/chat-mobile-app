@@ -23,6 +23,7 @@ import okhttp3.Request;
 import okhttp3.Response;
 import okhttp3.WebSocket;
 import okhttp3.WebSocketListener;
+import vn.edu.course.chat.data.remote.dto.CallSignalDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
 import vn.edu.course.chat.data.remote.dto.ReceiptUpdatedEventDto;
 import vn.edu.course.chat.session.TokenStore;
@@ -47,6 +48,12 @@ public final class ChatWebSocketClient {
         void onMessage(MessageDto message);
 
         void onReceiptUpdated(ReceiptUpdatedEventDto receipt);
+
+        default void onCallSignal(CallSignalDto signal) {
+        }
+
+        default void onCallAudio(CallSignalDto signal) {
+        }
 
         void onReconnected();
 
@@ -126,6 +133,17 @@ public final class ChatWebSocketClient {
         client.connectionPool().evictAll();
     }
 
+    public boolean sendJson(Object payload) {
+        WebSocket currentSocket;
+        synchronized (lock) {
+            if (!active || disposed || webSocket == null) {
+                return false;
+            }
+            currentSocket = webSocket;
+        }
+        return currentSocket.send(GSON.toJson(payload));
+    }
+
     static String buildWebSocketUrl(String baseUrl) {
         HttpUrl base = HttpUrl.parse(baseUrl);
         if (base == null) {
@@ -191,6 +209,18 @@ public final class ChatWebSocketClient {
             return receipt;
         } catch (JsonParseException error) {
             throw new IllegalArgumentException("WebSocket event is not valid JSON.", error);
+        }
+    }
+
+    static CallSignalDto parseCallSignal(String eventJson) {
+        try {
+            CallSignalDto signal = GSON.fromJson(eventJson, CallSignalDto.class);
+            if (signal == null || signal.type == null || !signal.type.startsWith("call.")) {
+                return null;
+            }
+            return signal;
+        } catch (JsonParseException error) {
+            return null;
         }
     }
 
@@ -381,6 +411,18 @@ public final class ChatWebSocketClient {
                 ReceiptUpdatedEventDto receipt = parseReceiptEvent(text);
                 if (receipt != null) {
                     notifyReceipt(receipt, connectionGeneration);
+                }
+                CallSignalDto callSignal = parseCallSignal(text);
+                if (callSignal != null) {
+                    if ("call.audio".equals(callSignal.type)) {
+                        listener.onCallAudio(callSignal);
+                    } else {
+                        mainHandler.post(() -> {
+                            if (isActive(connectionGeneration)) {
+                                listener.onCallSignal(callSignal);
+                            }
+                        });
+                    }
                 }
             } catch (IllegalArgumentException error) {
                 Log.e(TAG, "Unable to parse WebSocket event.", error);

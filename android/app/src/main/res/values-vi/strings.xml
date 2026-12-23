@@ -197,4 +197,23 @@
     <string name="chat_theme_pink">Hồng nhạt</string>
     <string name="chat_theme_green">Xanh lá nhạt</string>
     <string name="chat_theme_yellow">Vàng nhạt</string>
+    <string name="call_status_calling">Đang gọi…</string>
+    <string name="call_status_incoming">Cuộc gọi thoại đến…</string>
+    <string name="call_status_offline">Người dùng hiện không trực tuyến.</string>
+    <string name="call_status_busy">Người dùng đang trong cuộc gọi khác.</string>
+    <string name="call_status_declined">Cuộc gọi bị từ chối.</string>
+    <string name="call_status_no_answer">Không có phản hồi.</string>
+    <string name="call_status_ended">Cuộc gọi đã kết thúc.</string>
+    <string name="call_accept">Chấp nhận</string>
+    <string name="call_decline">Từ chối</string>
+    <string name="call_end">Kết thúc</string>
+    <string name="call_mute">Tắt mic</string>
+    <string name="call_speaker">Loa ngoài</string>
+    <string name="call_log_missed_title">Cuộc gọi nhỡ</string>
+    <string name="call_log_missed_subtitle">Không có phản hồi</string>
+    <string name="call_log_voice_title">Cuộc gọi thoại</string>
+    <string name="call_log_missed_bubble">Cuộc gọi nhỡ</string>
+    <string name="call_log_completed_bubble">Cuộc gọi thoại · %1$s</string>
+    <string name="call_log_missed_preview">📞 Cuộc gọi nhỡ</string>
+    <string name="call_log_completed_preview">📞 Cuộc gọi thoại · %1$s</string>
 </resources>
