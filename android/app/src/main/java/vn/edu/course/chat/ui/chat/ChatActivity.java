@@ -16,6 +16,8 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.view.GestureDetector;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 import android.widget.Button;
@@ -331,7 +333,38 @@ public class ChatActivity extends AppCompatActivity {
         });
 
         applyChatTheme();
+        setupLongPressThemePicker();
         chatViewModel.loadMessagesIfNeeded(conversationId);
+    }
+
+    private void setupLongPressThemePicker() {
+        View.OnLongClickListener openPicker = view -> {
+            ChatThemePickerSheet.show(this, currentConversationId, theme -> applyChatTheme());
+            return true;
+        };
+        messagesContainer.setOnLongClickListener(openPicker);
+        emptyState.setOnLongClickListener(openPicker);
+
+        GestureDetector gestureDetector = new GestureDetector(
+                this,
+                new GestureDetector.SimpleOnGestureListener() {
+                    @Override
+                    public void onLongPress(MotionEvent e) {
+                        ChatThemePickerSheet.show(
+                                ChatActivity.this,
+                                currentConversationId,
+                                theme -> applyChatTheme()
+                        );
+                    }
+                }
+        );
+        messagesList.addOnItemTouchListener(new RecyclerView.SimpleOnItemTouchListener() {
+            @Override
+            public boolean onInterceptTouchEvent(RecyclerView rv, MotionEvent e) {
+                gestureDetector.onTouchEvent(e);
+                return false;
+            }
+        });
     }
 
     @Override

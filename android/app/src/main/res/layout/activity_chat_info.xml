@@ -28,6 +28,7 @@
             android:src="@drawable/ic_arrow_back" />
 
         <TextView
+            android:id="@+id/chat_info_header_title"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
@@ -38,6 +39,7 @@
     </LinearLayout>
 
     <ScrollView
+        android:id="@+id/chat_info_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
@@ -121,6 +123,7 @@
                         android:padding="8dp">
 
                         <ImageView
+                            android:id="@+id/chat_info_icon_call"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:background="@drawable/bg_pill_surface"
@@ -130,6 +133,7 @@
                             app:tint="?attr/colorOnSurface" />
 
                         <TextView
+                            android:id="@+id/chat_info_label_call"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
@@ -150,6 +154,7 @@
                         android:padding="8dp">
 
                         <ImageView
+                            android:id="@+id/chat_info_icon_search"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:background="@drawable/bg_pill_surface"
@@ -159,6 +164,7 @@
                             app:tint="?attr/colorOnSurface" />
 
                         <TextView
+                            android:id="@+id/chat_info_label_search"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
@@ -179,6 +185,7 @@
                         android:padding="8dp">
 
                         <ImageView
+                            android:id="@+id/chat_info_icon_refresh"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:background="@drawable/bg_pill_surface"
@@ -188,6 +195,7 @@
                             app:tint="?attr/colorOnSurface" />
 
                         <TextView
+                            android:id="@+id/chat_info_label_refresh"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="6dp"
@@ -258,6 +266,7 @@
             </LinearLayout>
 
             <TextView
+                android:id="@+id/chat_info_section_label"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
@@ -304,14 +313,11 @@
                         android:text="@string/chat_theme_title"
                         android:textAppearance="?attr/textAppearanceBodyLarge" />
 
-                    <TextView
-                        android:id="@+id/chat_info_theme_value"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginEnd="4dp"
-                        android:text="@string/chat_theme_default"
-                        android:textAppearance="?attr/textAppearanceBodyMedium"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
+                    <View
+                        android:id="@+id/chat_info_theme_swatch"
+                        android:layout_width="22dp"
+                        android:layout_height="22dp"
+                        android:layout_marginEnd="8dp" />
 
                     <ImageView
                         android:layout_width="18dp"

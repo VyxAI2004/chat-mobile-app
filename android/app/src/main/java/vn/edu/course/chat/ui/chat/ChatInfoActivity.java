@@ -1,6 +1,7 @@
 package vn.edu.course.chat.ui.chat;
 
 import android.content.Intent;
+import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
@@ -8,14 +9,15 @@ import android.text.TextWatcher;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -48,7 +50,20 @@ public class ChatInfoActivity extends AppCompatActivity {
     private RecyclerView searchResultsList;
     private TextView messageCountValue;
     private TextView mediaCountValue;
-    private TextView themeValue;
+    private View themeSwatch;
+    private View headerView;
+    private View scrollView;
+    private ImageButton backButton;
+    private TextView headerTitleView;
+    private TextView nameView;
+    private TextView subtitleView;
+    private TextView sectionLabelView;
+    private ImageView callIcon;
+    private ImageView searchIcon;
+    private ImageView refreshIcon;
+    private TextView callLabel;
+    private TextView searchLabel;
+    private TextView refreshLabel;
     private String currentConversationId;
     private String peerPhone;
     private boolean groupConversation;
@@ -75,10 +90,21 @@ public class ChatInfoActivity extends AppCompatActivity {
                 : R.string.conversation_direct)
                 : conversationTitle.trim();
 
+        headerView = findViewById(R.id.chat_info_header);
+        scrollView = findViewById(R.id.chat_info_scroll);
+        backButton = findViewById(R.id.chat_info_back_button);
+        headerTitleView = findViewById(R.id.chat_info_header_title);
         TextView avatarView = findViewById(R.id.chat_info_avatar);
         ImageView avatarImageView = findViewById(R.id.chat_info_avatar_image);
-        TextView nameView = findViewById(R.id.chat_info_name);
-        TextView subtitleView = findViewById(R.id.chat_info_subtitle);
+        nameView = findViewById(R.id.chat_info_name);
+        subtitleView = findViewById(R.id.chat_info_subtitle);
+        sectionLabelView = findViewById(R.id.chat_info_section_label);
+        callIcon = findViewById(R.id.chat_info_icon_call);
+        searchIcon = findViewById(R.id.chat_info_icon_search);
+        refreshIcon = findViewById(R.id.chat_info_icon_refresh);
+        callLabel = findViewById(R.id.chat_info_label_call);
+        searchLabel = findViewById(R.id.chat_info_label_search);
+        refreshLabel = findViewById(R.id.chat_info_label_refresh);
         avatarView.setText(ConversationTitle.getInitials(displayTitle));
         String peerAvatarUrl = getIntent().getStringExtra(EXTRA_PEER_AVATAR_URL);
         ((ChatApp) getApplication()).getAvatarLoader()
@@ -99,8 +125,8 @@ public class ChatInfoActivity extends AppCompatActivity {
         searchResultsList = findViewById(R.id.chat_info_search_results);
         messageCountValue = findViewById(R.id.chat_info_message_count);
         mediaCountValue = findViewById(R.id.chat_info_media_count);
-        themeValue = findViewById(R.id.chat_info_theme_value);
-        updateThemeSummary();
+        themeSwatch = findViewById(R.id.chat_info_theme_swatch);
+        applyChatTheme();
 
         searchAdapter = new MessageSearchAdapter(this::selectSearchResult);
         searchResultsList.setLayoutManager(new LinearLayoutManager(this));
@@ -163,35 +189,63 @@ public class ChatInfoActivity extends AppCompatActivity {
         viewModel.loadMessagesIfNeeded(conversationId);
     }
 
-    private void updateThemeSummary() {
+    private void applyChatTheme() {
         String themeId = ((ChatApp) getApplication()).getAppPreferences()
                 .getChatThemeId(currentConversationId);
         ChatTheme theme = ChatTheme.fromId(themeId);
-        themeValue.setText(theme.labelResId);
+        updateThemeSwatch(theme);
+
+        if (theme.isCustom()) {
+            scrollView.setBackgroundResource(theme.backgroundDrawableResId);
+            headerView.setBackgroundColor(theme.headerBackgroundColor);
+            headerTitleView.setTextColor(theme.primaryTextColor);
+            backButton.setColorFilter(theme.primaryTextColor);
+            nameView.setTextColor(theme.primaryTextColor);
+            subtitleView.setTextColor(theme.secondaryTextColor);
+            sectionLabelView.setTextColor(theme.secondaryTextColor);
+            callIcon.setColorFilter(theme.accentColor);
+            searchIcon.setColorFilter(theme.accentColor);
+            refreshIcon.setColorFilter(theme.accentColor);
+            callLabel.setTextColor(theme.primaryTextColor);
+            searchLabel.setTextColor(theme.primaryTextColor);
+            refreshLabel.setTextColor(theme.primaryTextColor);
+        } else {
+            int surface = ContextCompat.getColor(this, R.color.surface);
+            int surfaceLowest = ContextCompat.getColor(this, R.color.surface_container_lowest);
+            int onSurface = ContextCompat.getColor(this, R.color.on_surface);
+            int onSurfaceVariant = ContextCompat.getColor(this, R.color.on_surface_variant);
+
+            scrollView.setBackgroundColor(surface);
+            headerView.setBackgroundColor(surfaceLowest);
+            headerTitleView.setTextColor(onSurface);
+            backButton.clearColorFilter();
+            nameView.setTextColor(onSurface);
+            subtitleView.setTextColor(onSurfaceVariant);
+            sectionLabelView.setTextColor(onSurfaceVariant);
+            callIcon.clearColorFilter();
+            searchIcon.clearColorFilter();
+            refreshIcon.clearColorFilter();
+            callLabel.setTextColor(onSurface);
+            searchLabel.setTextColor(onSurface);
+            refreshLabel.setTextColor(onSurface);
+        }
+    }
+
+    private void updateThemeSwatch(ChatTheme theme) {
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        int fillColor = theme.isCustom()
+                ? theme.accentColor
+                : ContextCompat.getColor(this, R.color.primary);
+        int strokeColor = ContextCompat.getColor(this, R.color.outline_variant);
+        int strokePx = Math.max(1, Math.round(1.5f * getResources().getDisplayMetrics().density));
+        circle.setColor(fillColor);
+        circle.setStroke(strokePx, strokeColor);
+        themeSwatch.setBackground(circle);
     }
 
     private void showThemePickerDialog() {
-        ChatTheme[] themes = ChatTheme.values();
-        String[] labels = new String[themes.length];
-        String currentThemeId = ((ChatApp) getApplication()).getAppPreferences()
-                .getChatThemeId(currentConversationId);
-        int checkedIndex = 0;
-        for (int i = 0; i < themes.length; i++) {
-            labels[i] = getString(themes[i].labelResId);
-            if (themes[i].id.equals(currentThemeId)) {
-                checkedIndex = i;
-            }
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.chat_theme_title)
-                .setSingleChoiceItems(labels, checkedIndex, (dialog, which) -> {
-                    dialog.dismiss();
-                    ((ChatApp) getApplication()).getAppPreferences()
-                            .setChatThemeId(currentConversationId, themes[which].id);
-                    updateThemeSummary();
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
+        ChatThemePickerSheet.show(this, currentConversationId, chosenTheme -> applyChatTheme());
     }
 
     private void openSearchSection() {
