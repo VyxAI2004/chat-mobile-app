@@ -20,6 +20,10 @@ class UserRepository(BaseRepository[User, RegisterRequest, UserUpdateRequest]):
         stmt = self._get_query().where(User.phone == phone)
         return self.db.execute(stmt).scalars().first()
 
+    def get_by_avatar_url(self, avatar_url: str) -> User | None:
+        stmt = self._get_query().where(User.avatar_url == avatar_url)
+        return self.db.execute(stmt).scalars().first()
+
     def lock_by_ids(self, user_ids: list[UUID]) -> None:
         statement = (
             select(User.id)

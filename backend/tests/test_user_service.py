@@ -81,3 +81,14 @@ def test_change_password_rejects_same_password() -> None:
 
     assert exc_info.value.status_code == 400
     uow.users.update.assert_not_called()
+
+
+def test_has_avatar_url_returns_true_when_user_exists() -> None:
+    user = SimpleNamespace(id=uuid4(), avatar_url="media/abc.jpg")
+    uow = _make_uow(user)
+    uow.users.get_by_avatar_url.return_value = user
+    service = UserService(uow)
+
+    assert service.has_avatar_url("media/abc.jpg") is True
+    uow.users.get_by_avatar_url.return_value = None
+    assert service.has_avatar_url("media/missing.jpg") is False

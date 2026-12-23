@@ -11,6 +11,7 @@ from app.api.dependencies.services import (
     ConversationServiceDep,
     MediaServiceDep,
     MessageServiceDep,
+    UserServiceDep,
 )
 from app.config.settings import settings
 from app.schemas.dto.media import MediaUploadResponse
@@ -50,19 +51,22 @@ def download_media(
     media_service: MediaServiceDep,
     message_service: MessageServiceDep,
     conversation_service: ConversationServiceDep,
+    user_service: UserServiceDep,
 ) -> FileResponse:
     if not _STORED_NAME_PATTERN.match(stored_name):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Media not found",
         )
-    message = message_service.get_by_media_url(f"media/{stored_name}")
-    if message is None:
+    media_url = f"media/{stored_name}"
+    message = message_service.get_by_media_url(media_url)
+    if message is not None:
+        conversation_service.get_for_user(message.conversation_id, current_user.id)
+    elif not user_service.has_avatar_url(media_url):
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Media not found",
         )
-    conversation_service.get_for_user(message.conversation_id, current_user.id)
     file_path = media_service.upload_dir / stored_name
     if not file_path.is_file():
         raise HTTPException(

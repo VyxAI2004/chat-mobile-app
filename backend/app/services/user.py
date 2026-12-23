@@ -64,6 +64,11 @@ class UserService(BaseService[User, RegisterRequest, UserUpdateRequest]):
             )
             return [UserResponse.model_validate(user) for user in users]
 
+    @service_boundary("Check avatar url ownership")
+    def has_avatar_url(self, avatar_url: str) -> bool:
+        with self.uow:
+            return self.uow.users.get_by_avatar_url(avatar_url) is not None
+
     @service_boundary("Change current user password")
     def change_password(
         self, user_id: UUID, payload: ChangePasswordRequest
