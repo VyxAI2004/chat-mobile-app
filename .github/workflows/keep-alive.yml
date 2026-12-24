@@ -2,8 +2,8 @@ name: Keep Render Backend Alive
 
 on:
   schedule:
-    # Ping Render backend every 10 minutes to prevent free-tier 15-minute sleep
-    - cron: "*/10 * * * *"
+    # Ping Render backend every 5 minutes to prevent free-tier 15-minute sleep
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 jobs:
