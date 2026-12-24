@@ -3,6 +3,7 @@ package vn.edu.course.chat.ui.chat;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.view.Gravity;
@@ -38,6 +39,10 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
     private static final int VIEW_TYPE_DATE = 1;
     private static final int VIEW_TYPE_CALL_LOG = 2;
 
+    public interface OnMessageLongClickListener {
+        void onMessageLongClick(MessageDto message);
+    }
+
     private final List<MessageDto> messages = new ArrayList<>();
     private final List<Object> displayItems = new ArrayList<>();
     private final Set<String> expandedTimestampIds = new HashSet<>();
@@ -45,6 +50,7 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
     private final Activity activity;
     private final MediaContentLoader mediaContentLoader;
     private final boolean groupConversation;
+    private OnMessageLongClickListener longClickListener;
     private String currentUserId;
     private String latestOwnMessageId;
     private boolean peerRepliedAfterLatestOwnMessage;
@@ -90,6 +96,19 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
     public void setChatTheme(ChatTheme theme) {
         chatTheme = theme == null ? ChatTheme.DEFAULT : theme;
         notifyDataSetChanged();
+    }
+
+    public void setOnMessageLongClickListener(OnMessageLongClickListener listener) {
+        this.longClickListener = listener;
+    }
+
+    boolean handleMessageLongClick(MessageDto message) {
+        if (longClickListener != null && message != null && !message.recalled
+                && currentUserId != null && currentUserId.equals(message.senderId)) {
+            longClickListener.onMessageLongClick(message);
+            return true;
+        }
+        return false;
     }
 
     @Override
@@ -375,8 +394,26 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                 messageTime.setVisibility(View.GONE);
             }
             itemView.setOnClickListener(view -> adapter.toggleTimestamp(message));
+            View.OnLongClickListener bubbleLongClick = view -> adapter.handleMessageLongClick(message);
+            itemView.setOnLongClickListener(bubbleLongClick);
             messageText.setOnClickListener(null);
+            messageText.setOnLongClickListener(bubbleLongClick);
             messageImage.setOnClickListener(null);
+            if (message.recalled) {
+                messageImage.setVisibility(View.GONE);
+                messageText.setVisibility(View.VISIBLE);
+                messageText.setBackgroundResource(bubbleBackground);
+                messageText.setTypeface(null, Typeface.ITALIC);
+                messageText.setTextColor(secondaryColor);
+                messageText.setText(isOwnMessage
+                        ? R.string.message_recalled_by_you
+                        : R.string.message_recalled_by_other);
+                messageText.setOnClickListener(view -> adapter.toggleTimestamp(message));
+                messageText.setOnLongClickListener(null);
+                itemView.setOnLongClickListener(null);
+                return;
+            }
+            messageText.setTypeface(null, Typeface.NORMAL);
             if ("IMAGE".equals(message.type) && message.mediaUrl != null) {
                 messageText.setVisibility(View.GONE);
                 messageImage.setVisibility(View.VISIBLE);
@@ -384,6 +421,9 @@ public final class MessageAdapter extends RecyclerView.Adapter<RecyclerView.View
                 mediaContentLoader.loadImage(message.mediaUrl, messageImage);
                 messageImage.setOnClickListener(view -> openMedia(message));
                 messageImage.setOnLongClickListener(view -> {
+                    if (adapter.handleMessageLongClick(message)) {
+                        return true;
+                    }
                     adapter.toggleTimestamp(message);
                     return true;
                 });

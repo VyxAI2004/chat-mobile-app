@@ -93,3 +93,7 @@ class Message(AIEntityMixin, Base):
         back_populates="message",
         cascade="all, delete-orphan",
     )
+
+    @property
+    def recalled(self) -> bool:
+        return bool((self.metadata_ or {}).get("recalled"))

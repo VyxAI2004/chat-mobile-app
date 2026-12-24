@@ -99,6 +99,12 @@ public interface ApiService {
             @Body CreateMessageRequestDto request
     );
 
+    @POST("api/conversations/{conversationId}/messages/{messageId}/recall")
+    Call<MessageDto> recallMessage(
+            @Path("conversationId") String conversationId,
+            @Path("messageId") String messageId
+    );
+
     @Multipart
     @POST("api/media/upload")
     Call<MediaUploadResponseDto> uploadMedia(@Part MultipartBody.Part file);

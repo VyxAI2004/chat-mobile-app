@@ -50,6 +50,7 @@ class MessageResponse(BaseModel):
     server_time_ms: int
     created_at: datetime
     read_by_peer: bool = False
+    recalled: bool = False
 
     model_config = ConfigDict(from_attributes=True)
 

@@ -224,4 +224,11 @@
     <string name="conversation_group_deleted">Đã xóa nhóm.</string>
     <string name="conversation_group_left">Đã rời nhóm.</string>
     <string name="conversation_delete_group_error">Không thể xóa hoặc rời nhóm. Vui lòng thử lại.</string>
+    <string name="message_recall_action">Thu hồi tin nhắn</string>
+    <string name="message_recall_confirm_title">Thu hồi tin nhắn này?</string>
+    <string name="message_recall_confirm_body">Tin nhắn sẽ được thu hồi với tất cả mọi người trong cuộc trò chuyện.</string>
+    <string name="message_recalled_by_you">Bạn đã thu hồi một tin nhắn</string>
+    <string name="message_recalled_by_other">Tin nhắn đã được thu hồi</string>
+    <string name="message_recalled_preview">Tin nhắn đã được thu hồi</string>
+    <string name="message_recall_error">Không thể thu hồi tin nhắn. Vui lòng thử lại.</string>
 </resources>

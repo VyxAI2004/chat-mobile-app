@@ -328,6 +328,9 @@ public final class ConversationAdapter
             if (message == null) {
                 return itemView.getContext().getString(R.string.conversation_no_messages);
             }
+            if (message.recalled) {
+                return itemView.getContext().getString(R.string.message_recalled_preview);
+            }
             if ("TEXT".equals(message.type) && message.text != null && !message.text.isEmpty()) {
                 if (CallLogFormatter.isCallLog(message.text)) {
                     return CallLogFormatter.formatInboxPreview(

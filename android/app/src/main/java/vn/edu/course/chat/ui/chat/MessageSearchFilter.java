@@ -44,7 +44,7 @@ public final class MessageSearchFilter {
     }
 
     private static boolean matchesQuery(MessageDto message, String lowerQuery) {
-        if (message == null) {
+        if (message == null || message.recalled) {
             return false;
         }
         if (message.text != null

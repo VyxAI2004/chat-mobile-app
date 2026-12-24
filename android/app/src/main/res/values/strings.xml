@@ -224,4 +224,11 @@
     <string name="conversation_group_deleted">Group deleted.</string>
     <string name="conversation_group_left">Left group.</string>
     <string name="conversation_delete_group_error">Could not remove group. Please try again.</string>
+    <string name="message_recall_action">Recall message</string>
+    <string name="message_recall_confirm_title">Recall this message?</string>
+    <string name="message_recall_confirm_body">This message will be recalled for everyone in this conversation.</string>
+    <string name="message_recalled_by_you">You recalled a message</string>
+    <string name="message_recalled_by_other">Message was recalled</string>
+    <string name="message_recalled_preview">Message recalled</string>
+    <string name="message_recall_error">Could not recall message. Please try again.</string>
 </resources>

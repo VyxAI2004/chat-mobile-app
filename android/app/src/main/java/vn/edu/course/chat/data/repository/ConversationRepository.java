@@ -390,6 +390,39 @@ public final class ConversationRepository {
         });
     }
 
+    public void recallMessage(
+            String conversationId,
+            String messageId,
+            MessageCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        apiService.recallMessage(conversationId, messageId).enqueue(new Callback<MessageDto>() {
+            @Override
+            public void onResponse(
+                    Call<MessageDto> call,
+                    Response<MessageDto> response
+            ) {
+                if (!response.isSuccessful()) {
+                    callback.onError(new HttpException(response));
+                    return;
+                }
+                MessageDto message = response.body();
+                if (message == null || message.id == null) {
+                    callback.onError(
+                            new IllegalStateException("Recalled message response is incomplete.")
+                    );
+                    return;
+                }
+                callback.onSuccess(message);
+            }
+
+            @Override
+            public void onFailure(Call<MessageDto> call, Throwable error) {
+                callback.onError(error);
+            }
+        });
+    }
+
     public void sendMediaMessage(
             String conversationId,
             String clientId,

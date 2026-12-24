@@ -40,6 +40,7 @@ public class ChatViewModel extends AndroidViewModel {
     private final MutableLiveData<Throwable> error = new MutableLiveData<>();
     private final MutableLiveData<Throwable> sendError = new MutableLiveData<>();
     private final MutableLiveData<Throwable> readError = new MutableLiveData<>();
+    private final MutableLiveData<Throwable> recallError = new MutableLiveData<>();
     private final MutableLiveData<ChatWebSocketClient.State> realtimeState =
             new MutableLiveData<>(ChatWebSocketClient.State.PAUSED);
     private final MutableLiveData<Throwable> realtimeError = new MutableLiveData<>();
@@ -84,6 +85,14 @@ public class ChatViewModel extends AndroidViewModel {
                             if (currentUserId == null || !currentUserId.equals(message.senderId)) {
                                 incomingMessageEvent.setValue(message);
                             }
+                        }
+                    }
+
+                    @Override
+                    public void onMessageRecalled(MessageDto message) {
+                        if (message != null && conversationId != null
+                                && conversationId.equals(message.conversationId)) {
+                            replaceRecalledMessage(message);
                         }
                     }
 
@@ -162,6 +171,59 @@ public class ChatViewModel extends AndroidViewModel {
 
     public void consumeReadError() {
         readError.setValue(null);
+    }
+
+    public LiveData<Throwable> getRecallError() {
+        return recallError;
+    }
+
+    public void consumeRecallError() {
+        recallError.setValue(null);
+    }
+
+    public void recallMessage(String messageId) {
+        if (conversationId == null || messageId == null || messageId.trim().isEmpty()) {
+            return;
+        }
+        conversationRepository.recallMessage(
+                conversationId,
+                messageId,
+                new ConversationRepository.MessageCallback() {
+                    @Override
+                    public void onSuccess(MessageDto message) {
+                        recallError.postValue(null);
+                        replaceRecalledMessage(message);
+                    }
+
+                    @Override
+                    public void onError(Throwable requestError) {
+                        recallError.postValue(requestError);
+                    }
+                }
+        );
+    }
+
+    private void replaceRecalledMessage(MessageDto recalled) {
+        if (recalled == null || recalled.id == null) {
+            return;
+        }
+        List<MessageDto> current = messages.getValue();
+        if (current == null || current.isEmpty()) {
+            return;
+        }
+        List<MessageDto> updated = new ArrayList<>(current.size());
+        boolean changed = false;
+        for (MessageDto item : current) {
+            if (recalled.id.equals(item.id)) {
+                updated.add(recalled);
+                changed = true;
+            } else {
+                updated.add(item);
+            }
+        }
+        if (changed) {
+            messages.postValue(updated);
+        }
     }
 
     public LiveData<ChatWebSocketClient.State> getRealtimeState() {

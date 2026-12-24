@@ -28,6 +28,8 @@ def _message(client_id, conversation_id, sender_id):
         longitude=None,
         server_time_ms=1_700_000_000_000,
         created_at=datetime.now(timezone.utc),
+        metadata_={},
+        recalled=False,
     )
 
 
@@ -60,6 +62,11 @@ class _FakeMessages:
         self.list_arguments = (conversation_id, before_ms, before_id, limit)
         return self.history
 
+    def get(self, message_id):
+        if self.existing is not None and self.existing.id == message_id:
+            return self.existing
+        return None
+
     def get_latest(self, conversation_id):
         return self.latest_message
 
@@ -88,7 +95,10 @@ class _FakeUnitOfWork:
             mark_read_through=lambda **kwargs: None,
             get_receipt=lambda message_id, user_id: self.receipt,
         )
-        self.db = SimpleNamespace(begin_nested=lambda: nullcontext())
+        self.db = SimpleNamespace(
+            begin_nested=lambda: nullcontext(),
+            flush=lambda: None,
+        )
 
     def _mark_read(self, message_id, user_id, read_at):
         self.receipt = SimpleNamespace(
@@ -256,3 +266,53 @@ def test_sending_group_reply_does_not_mark_messages_read() -> None:
     assert created is True
     assert read_receipt is None
     assert uow.receipt is None
+
+
+def test_recall_message_clears_content_and_notifies_other_members() -> None:
+    conversation_id = uuid4()
+    sender_id = uuid4()
+    peer_id = uuid4()
+    existing = _message(uuid4(), conversation_id, sender_id)
+    existing.text = "secret message"
+    existing.media_url = "/api/media/photo.png"
+    messages = _FakeMessages(existing=existing)
+    uow = _FakeUnitOfWork(messages)
+    uow.conversation_members = SimpleNamespace(
+        list_by_conversation=lambda _: [
+            SimpleNamespace(user_id=sender_id),
+            SimpleNamespace(user_id=peer_id),
+        ]
+    )
+    service = MessageService(uow)
+
+    response, recipient_ids = service.recall_message(
+        sender_id, conversation_id, existing.id
+    )
+
+    assert existing.text is None
+    assert existing.media_url is None
+    assert existing.metadata_["recalled"] is True
+    assert response.text is None
+    assert recipient_ids == [peer_id]
+
+
+def test_recall_message_rejects_non_sender_with_403() -> None:
+    conversation_id = uuid4()
+    sender_id = uuid4()
+    other_user_id = uuid4()
+    existing = _message(uuid4(), conversation_id, sender_id)
+    service = MessageService(_FakeUnitOfWork(_FakeMessages(existing=existing)))
+
+    with pytest.raises(HTTPException) as error:
+        service.recall_message(other_user_id, conversation_id, existing.id)
+
+    assert error.value.status_code == 403
+
+
+def test_recall_message_returns_404_when_missing() -> None:
+    service = MessageService(_FakeUnitOfWork(_FakeMessages()))
+
+    with pytest.raises(HTTPException) as error:
+        service.recall_message(uuid4(), uuid4(), uuid4())
+
+    assert error.value.status_code == 404

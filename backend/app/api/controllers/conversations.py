@@ -114,6 +114,29 @@ def send_message(
     )
 
 
+@router.post(
+    "/{conversation_id}/messages/{message_id}/recall",
+    response_model=MessageResponse,
+)
+def recall_message(
+    conversation_id: UUID,
+    message_id: UUID,
+    current_user: CurrentUser,
+    service: MessageServiceDep,
+) -> MessageResponse:
+    response, recipient_ids = service.recall_message(
+        current_user.id, conversation_id, message_id
+    )
+    connection_manager.broadcast_sync(
+        recipient_ids,
+        {
+            "type": "message.recalled",
+            "message": response.model_dump(mode="json"),
+        },
+    )
+    return response
+
+
 @router.post("/{conversation_id}/read", response_model=MarkReadResponse)
 def mark_read(
     conversation_id: UUID,

@@ -47,6 +47,9 @@ public final class ChatWebSocketClient {
 
         void onMessage(MessageDto message);
 
+        default void onMessageRecalled(MessageDto message) {
+        }
+
         void onReceiptUpdated(ReceiptUpdatedEventDto receipt);
 
         default void onCallSignal(CallSignalDto signal) {
@@ -167,12 +170,20 @@ public final class ChatWebSocketClient {
     }
 
     static MessageDto parseMessageEvent(String eventJson) {
+        return parseMessageEventOfType(eventJson, "message.created");
+    }
+
+    static MessageDto parseMessageRecalledEvent(String eventJson) {
+        return parseMessageEventOfType(eventJson, "message.recalled");
+    }
+
+    private static MessageDto parseMessageEventOfType(String eventJson, String expectedType) {
         try {
             MessageCreatedEvent event = GSON.fromJson(
                     eventJson,
                     MessageCreatedEvent.class
             );
-            if (event == null || !"message.created".equals(event.type)) {
+            if (event == null || !expectedType.equals(event.type)) {
                 return null;
             }
             if (event.message == null
@@ -356,6 +367,14 @@ public final class ChatWebSocketClient {
         });
     }
 
+    private void notifyMessageRecalled(MessageDto message, long connectionGeneration) {
+        mainHandler.post(() -> {
+            if (isActive(connectionGeneration)) {
+                listener.onMessageRecalled(message);
+            }
+        });
+    }
+
     private void notifyReceipt(
             ReceiptUpdatedEventDto receipt,
             long connectionGeneration
@@ -407,6 +426,10 @@ public final class ChatWebSocketClient {
                 MessageDto message = parseMessageEvent(text);
                 if (message != null) {
                     notifyMessage(message, connectionGeneration);
+                }
+                MessageDto recalledMessage = parseMessageRecalledEvent(text);
+                if (recalledMessage != null) {
+                    notifyMessageRecalled(recalledMessage, connectionGeneration);
                 }
                 ReceiptUpdatedEventDto receipt = parseReceiptEvent(text);
                 if (receipt != null) {

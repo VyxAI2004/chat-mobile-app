@@ -63,5 +63,18 @@ public class ChatWebSocketClientTest {
         assertEquals("message-id", receipt.messageId);
         assertEquals(Long.valueOf(1_700_000_000_000L), receipt.readAt);
         assertNull(ChatWebSocketClient.parseReceiptEvent(messageEvent));
+
+        String recalledEvent = "{\"type\":\"message.recalled\",\"message\":{"
+                + "\"id\":\"message-id\","
+                + "\"conversation_id\":\"conversation-id\","
+                + "\"sender_id\":\"sender-id\","
+                + "\"type\":\"TEXT\","
+                + "\"recalled\":true,"
+                + "\"server_time_ms\":1700000000000"
+                + "}}";
+        MessageDto recalled = ChatWebSocketClient.parseMessageRecalledEvent(recalledEvent);
+        assertEquals("message-id", recalled.id);
+        assertEquals(true, recalled.recalled);
+        assertNull(ChatWebSocketClient.parseMessageEvent(recalledEvent));
     }
 }

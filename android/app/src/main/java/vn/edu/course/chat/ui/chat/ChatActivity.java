@@ -265,6 +265,7 @@ public class ChatActivity extends AppCompatActivity {
                 ((ChatApp) getApplication()).getApiService()
         );
         messageAdapter = new MessageAdapter(this, mediaContentLoader, isGroup);
+        messageAdapter.setOnMessageLongClickListener(this::confirmRecallMessage);
         messagesList.setLayoutManager(new LinearLayoutManager(this));
         messagesList.setAdapter(messageAdapter);
 
@@ -337,6 +338,16 @@ public class ChatActivity extends AppCompatActivity {
                 chatViewModel.consumeReadError();
             }
         });
+        chatViewModel.getRecallError().observe(this, error -> {
+            if (error != null) {
+                Toast.makeText(
+                        this,
+                        R.string.message_recall_error,
+                        Toast.LENGTH_LONG
+                ).show();
+                chatViewModel.consumeRecallError();
+            }
+        });
 
         Button retryButton = findViewById(R.id.chat_retry_button);
         retryButton.setOnClickListener(view -> chatViewModel.loadMessages(conversationId));
@@ -368,11 +379,13 @@ public class ChatActivity extends AppCompatActivity {
                 new GestureDetector.SimpleOnGestureListener() {
                     @Override
                     public void onLongPress(MotionEvent e) {
-                        ChatThemePickerSheet.show(
-                                ChatActivity.this,
-                                currentConversationId,
-                                theme -> applyChatTheme()
-                        );
+                        if (messagesList.findChildViewUnder(e.getX(), e.getY()) == null) {
+                            ChatThemePickerSheet.show(
+                                    ChatActivity.this,
+                                    currentConversationId,
+                                    theme -> applyChatTheme()
+                            );
+                        }
                     }
                 }
         );
@@ -383,6 +396,19 @@ public class ChatActivity extends AppCompatActivity {
                 return false;
             }
         });
+    }
+
+    private void confirmRecallMessage(MessageDto message) {
+        if (message == null || message.id == null || message.recalled) {
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.message_recall_confirm_title)
+                .setMessage(R.string.message_recall_confirm_body)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.message_recall_action, (dialog, which) ->
+                        chatViewModel.recallMessage(message.id))
+                .show();
     }
 
     @Override

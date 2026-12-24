@@ -16,7 +16,7 @@ from app.schemas.dto.message import (
     MarkReadResponse,
     MessageResponse,
 )
-from app.shared.enums import ConversationType
+from app.shared.enums import ConversationType, MessageType
 
 from .base import BaseService
 
@@ -179,6 +179,52 @@ class MessageService(
                     response.read_by_peer = message.id in read_message_ids
                 responses.append(response)
             return responses
+
+    @service_boundary("Recall message")
+    def recall_message(
+        self,
+        current_user_id: UUID,
+        conversation_id: UUID,
+        message_id: UUID,
+    ) -> tuple[MessageResponse, list[UUID]]:
+        with self.uow:
+            self._get_conversation_for_user(conversation_id, current_user_id)
+            message = self.uow.messages.get(message_id)
+            if message is None or message.conversation_id != conversation_id:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Message not found",
+                )
+            if message.sender_id != current_user_id:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Only the sender can recall this message",
+                )
+
+            if not message.recalled:
+                meta = dict(message.metadata_ or {})
+                meta["recalled"] = True
+                meta["recalled_at_ms"] = int(time.time() * 1000)
+                message.type = MessageType.TEXT
+                message.text = None
+                message.media_url = None
+                message.file_name = None
+                message.mime_type = None
+                message.duration_ms = None
+                message.latitude = None
+                message.longitude = None
+                message.metadata_ = meta
+                self.uow.db.flush()
+
+            members = self.uow.conversation_members.list_by_conversation(
+                conversation_id
+            )
+            recipient_ids = [
+                member.user_id
+                for member in members
+                if member.user_id != current_user_id
+            ]
+            return MessageResponse.model_validate(message), recipient_ids
 
     @service_boundary("Get message by media url")
     def get_by_media_url(self, media_url: str) -> MessageResponse | None:

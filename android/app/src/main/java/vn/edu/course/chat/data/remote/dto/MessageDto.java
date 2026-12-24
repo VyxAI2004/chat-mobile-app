@@ -47,4 +47,7 @@ public class MessageDto {
 
     @SerializedName("read_by_peer")
     public boolean readByPeer;
+
+    @SerializedName("recalled")
+    public boolean recalled;
 }

@@ -11,4 +11,7 @@ public class MessagePreviewDto {
 
     @SerializedName("server_time_ms")
     public long serverTimeMs;
+
+    @SerializedName("recalled")
+    public boolean recalled;
 }
