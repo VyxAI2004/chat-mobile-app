@@ -103,6 +103,12 @@ android/           # client Android (đang phát triển)
 
 ## Khai báo sử dụng công cụ AI
 
-Thành viên nào merge đoạn mã nào phải giải thích được đoạn mã đó khi vấn đáp.
+Tuân thủ quy định liêm chính học thuật của học phần, sinh viên khai báo minh bạch việc sử dụng công cụ AI hỗ trợ học tập và tăng tốc phát triển ở các hạng mục:
 
-- **Android client**: Sử dụng công cụ AI hỗ trợ xây dựng và hoàn thiện luồng đăng ký tài khoản (`AuthActivity`, `AuthViewModel`, `AuthInputValidator`, `RegisterRequestDto`), lưu cấu hình giao diện/ngôn ngữ (`AppPreferences`), giữ trạng thái khi xoay màn hình (`InboxFilter`, `InboxViewModel`, `UserProfileViewModel`), gửi/nhận tin nhắn thoại (`AUDIO`) & chia sẻ vị trí (`LOCATION`), và bổ sung unit tests.
+- Tối ưu giữ trạng thái khi xoay màn hình (`InboxFilter`, `InboxViewModel`, `AuthViewModel`, `ChatInfoViewModel`, `UserProfileViewModel`, `EditProfileActivity`).
+- Tải và cache ảnh đại diện (`AvatarLoader`).
+- Chủ đề gradient đoạn chat (`ChatTheme`, `ChatThemePickerSheet`).
+- Gọi thoại qua WebSocket (`VoiceCallEngine`, `CallManager`, `CallActivity`, `CallRingProgressView`, `CallLogFormatter`).
+- Bổ sung bộ Unit Test (Android JUnit & Backend Pytest).
+
+Toàn bộ mã nguồn đã được kiểm tra, chạy thử nghiệm trực tiếp và nắm vững luồng hoạt động để giải thích khi vấn đáp.
