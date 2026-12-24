@@ -157,16 +157,6 @@ public class UserSearchActivity extends AppCompatActivity {
                 imm.showSoftInput(phoneInput, InputMethodManager.SHOW_IMPLICIT);
             }
         });
-        View friendRequestSection = findViewById(R.id.friend_request_section);
-        Button acceptButton = findViewById(R.id.friend_request_accept_button);
-        Button declineButton = findViewById(R.id.friend_request_decline_button);
-        acceptButton.setOnClickListener(view -> {
-            acceptButton.setText(R.string.friend_request_accepted);
-            acceptButton.setEnabled(false);
-            declineButton.setVisibility(View.GONE);
-        });
-        declineButton.setOnClickListener(view ->
-                friendRequestSection.setVisibility(View.GONE));
         viewModel.loadRecentUsersIfNeeded();
     }
 

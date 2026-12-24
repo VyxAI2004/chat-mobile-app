@@ -2,11 +2,17 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
+from fastapi import HTTPException
+
 from app.repositories.conversation import ConversationSummary
-from app.schemas.dto.conversation import CreateConversationRequest
+from app.schemas.dto.conversation import (
+    AddConversationMembersRequest,
+    CreateConversationRequest,
+)
 from app.schemas.dto.message import MarkReadRequest
 from app.services.conversation import ConversationService
-from app.shared.enums import ConversationType
+from app.shared.enums import ConversationMemberRole, ConversationType
 
 
 class _FakeUnitOfWork:
@@ -184,3 +190,173 @@ def test_list_conversations_includes_direct_peer_details() -> None:
     assert response[0].peer_user is not None
     assert response[0].peer_user.id == peer_user_id
     assert response[0].peer_user.display_name == "Other User"
+
+
+def test_group_members_list_add_and_remove() -> None:
+    owner_id = uuid4()
+    member_id = uuid4()
+    new_member_id = uuid4()
+    conversation_id = uuid4()
+    now = datetime.now(timezone.utc)
+
+    users_by_id = {
+        owner_id: SimpleNamespace(
+            id=owner_id, phone="0901000001", display_name="Owner", avatar_url=None
+        ),
+        member_id: SimpleNamespace(
+            id=member_id, phone="0901000002", display_name="Member", avatar_url=None
+        ),
+        new_member_id: SimpleNamespace(
+            id=new_member_id, phone="0901000003", display_name="Newbie", avatar_url=None
+        ),
+    }
+    members_map = {
+        owner_id: SimpleNamespace(
+            conversation_id=conversation_id,
+            user_id=owner_id,
+            role=ConversationMemberRole.OWNER,
+            joined_at=now,
+            user=users_by_id[owner_id],
+        ),
+        member_id: SimpleNamespace(
+            conversation_id=conversation_id,
+            user_id=member_id,
+            role=ConversationMemberRole.MEMBER,
+            joined_at=now,
+            user=users_by_id[member_id],
+        ),
+    }
+
+    class Users:
+        def get_multi(self, *, filters=None, limit=100):
+            ids = (filters or {}).get("id__in", [])
+            return [users_by_id[uid] for uid in ids if uid in users_by_id]
+
+    class Members:
+        def list_with_users(self, conv_id):
+            return list(members_map.values())
+
+        def is_member(self, conv_id, uid):
+            return uid in members_map
+
+        def get_membership(self, conv_id, uid):
+            return members_map.get(uid)
+
+        def create(self, values):
+            uid = values["user_id"]
+            members_map[uid] = SimpleNamespace(
+                conversation_id=values["conversation_id"],
+                user_id=uid,
+                role=values["role"],
+                joined_at=now,
+                user=users_by_id[uid],
+            )
+            return members_map[uid]
+
+        def remove_member(self, conv_id, uid):
+            return members_map.pop(uid, None) is not None
+
+    group_conversation = SimpleNamespace(
+        id=conversation_id,
+        type=ConversationType.GROUP,
+        title="Study Group",
+        created_by=owner_id,
+        created_at=now,
+    )
+
+    class UnitOfWork:
+        users = Users()
+        conversations = SimpleNamespace(
+            get_for_user=lambda conv_id, uid: (
+                group_conversation if uid in members_map else None
+            )
+        )
+        conversation_members = Members()
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+    service = ConversationService(UnitOfWork())
+
+    listed = service.list_members(owner_id, conversation_id)
+    assert [m.user_id for m in listed] == [owner_id, member_id]
+
+    added = service.add_members(
+        owner_id,
+        conversation_id,
+        AddConversationMembersRequest(member_ids=[member_id, new_member_id]),
+    )
+    assert [m.user_id for m in added] == [owner_id, member_id, new_member_id]
+
+    with pytest.raises(HTTPException) as forbidden_exc:
+        service.remove_member(member_id, conversation_id, new_member_id)
+    assert forbidden_exc.value.status_code == 403
+
+    with pytest.raises(HTTPException) as owner_exc:
+        service.remove_member(owner_id, conversation_id, owner_id)
+    assert owner_exc.value.status_code == 400
+
+    service.remove_member(owner_id, conversation_id, new_member_id)
+    assert new_member_id not in members_map
+
+    service.remove_member(member_id, conversation_id, member_id)
+    assert member_id not in members_map
+
+
+def test_delete_group_conversation_by_owner_and_member() -> None:
+    owner_id = uuid4()
+    member_id = uuid4()
+    conversation_id = uuid4()
+    now = datetime.now(timezone.utc)
+    deleted_ids: list = []
+    members_map = {
+        owner_id: SimpleNamespace(
+            conversation_id=conversation_id,
+            user_id=owner_id,
+            role=ConversationMemberRole.OWNER,
+            joined_at=now,
+        ),
+        member_id: SimpleNamespace(
+            conversation_id=conversation_id,
+            user_id=member_id,
+            role=ConversationMemberRole.MEMBER,
+            joined_at=now,
+        ),
+    }
+    group_conversation = SimpleNamespace(
+        id=conversation_id,
+        type=ConversationType.GROUP,
+        title="Team",
+        created_by=owner_id,
+        created_at=now,
+    )
+
+    class UnitOfWork:
+        conversations = SimpleNamespace(
+            get_for_user=lambda conv_id, uid: (
+                group_conversation if uid in members_map else None
+            ),
+            hard_delete=lambda conv_id: deleted_ids.append(conv_id) or True,
+        )
+        conversation_members = SimpleNamespace(
+            get_membership=lambda conv_id, uid: members_map.get(uid),
+            remove_member=lambda conv_id, uid: members_map.pop(uid, None) is not None,
+        )
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_value, traceback):
+            return False
+
+    service = ConversationService(UnitOfWork())
+
+    service.delete_conversation(member_id, conversation_id)
+    assert member_id not in members_map
+    assert deleted_ids == []
+
+    service.delete_conversation(owner_id, conversation_id)
+    assert deleted_ids == [conversation_id]

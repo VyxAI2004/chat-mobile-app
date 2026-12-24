@@ -9,8 +9,10 @@ import retrofit2.HttpException;
 import retrofit2.Response;
 import vn.edu.course.chat.data.remote.ApiService;
 import vn.edu.course.chat.data.remote.MediaUploadFile;
+import vn.edu.course.chat.data.remote.dto.AddGroupMembersRequestDto;
 import vn.edu.course.chat.data.remote.dto.ChangePasswordRequestDto;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
+import vn.edu.course.chat.data.remote.dto.ConversationMemberDto;
 import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
 import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateGroupConversationRequestDto;
@@ -602,8 +604,135 @@ public final class ConversationRepository {
         });
     }
 
+    public void getConversationMembers(
+            String conversationId,
+            MembersCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        apiService.getConversationMembers(conversationId)
+                .enqueue(new Callback<List<ConversationMemberDto>>() {
+                    @Override
+                    public void onResponse(
+                            Call<List<ConversationMemberDto>> call,
+                            Response<List<ConversationMemberDto>> response
+                    ) {
+                        if (!response.isSuccessful()) {
+                            callback.onError(new HttpException(response));
+                            return;
+                        }
+                        List<ConversationMemberDto> members = response.body();
+                        if (members == null) {
+                            callback.onError(
+                                    new IllegalStateException("Members response body is missing.")
+                            );
+                            return;
+                        }
+                        callback.onSuccess(members);
+                    }
+
+                    @Override
+                    public void onFailure(
+                            Call<List<ConversationMemberDto>> call,
+                            Throwable error
+                    ) {
+                        callback.onError(error);
+                    }
+                });
+    }
+
+    public void addConversationMembers(
+            String conversationId,
+            List<String> memberIds,
+            MembersCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        AddGroupMembersRequestDto request = new AddGroupMembersRequestDto(memberIds);
+        apiService.addConversationMembers(conversationId, request)
+                .enqueue(new Callback<List<ConversationMemberDto>>() {
+                    @Override
+                    public void onResponse(
+                            Call<List<ConversationMemberDto>> call,
+                            Response<List<ConversationMemberDto>> response
+                    ) {
+                        if (!response.isSuccessful()) {
+                            callback.onError(new HttpException(response));
+                            return;
+                        }
+                        List<ConversationMemberDto> members = response.body();
+                        if (members == null) {
+                            callback.onError(
+                                    new IllegalStateException("Members response body is missing.")
+                            );
+                            return;
+                        }
+                        callback.onSuccess(members);
+                    }
+
+                    @Override
+                    public void onFailure(
+                            Call<List<ConversationMemberDto>> call,
+                            Throwable error
+                    ) {
+                        callback.onError(error);
+                    }
+                });
+    }
+
+    public void removeConversationMember(
+            String conversationId,
+            String memberUserId,
+            ActionCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        apiService.removeConversationMember(conversationId, memberUserId)
+                .enqueue(new Callback<Void>() {
+                    @Override
+                    public void onResponse(Call<Void> call, Response<Void> response) {
+                        if (!response.isSuccessful()) {
+                            callback.onError(new HttpException(response));
+                            return;
+                        }
+                        callback.onSuccess();
+                    }
+
+                    @Override
+                    public void onFailure(Call<Void> call, Throwable error) {
+                        callback.onError(error);
+                    }
+                });
+    }
+
+    public void deleteConversation(
+            String conversationId,
+            ActionCallback callback
+    ) {
+        Objects.requireNonNull(callback, "callback");
+        apiService.deleteConversation(conversationId)
+                .enqueue(new Callback<Void>() {
+                    @Override
+                    public void onResponse(Call<Void> call, Response<Void> response) {
+                        if (!response.isSuccessful()) {
+                            callback.onError(new HttpException(response));
+                            return;
+                        }
+                        callback.onSuccess();
+                    }
+
+                    @Override
+                    public void onFailure(Call<Void> call, Throwable error) {
+                        callback.onError(error);
+                    }
+                });
+    }
+
     public interface ActionCallback {
         void onSuccess();
+
+        void onError(Throwable error);
+    }
+
+    public interface MembersCallback {
+        void onSuccess(List<ConversationMemberDto> members);
 
         void onError(Throwable error);
     }

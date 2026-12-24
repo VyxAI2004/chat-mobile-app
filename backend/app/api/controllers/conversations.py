@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from fastapi.responses import JSONResponse
 
 from app.api.dependencies.security import CurrentUser
@@ -12,7 +12,9 @@ from app.api.dependencies.services import (
 )
 from app.api.websocket_manager import connection_manager
 from app.schemas.dto.conversation import (
+    AddConversationMembersRequest,
     ConversationListItemResponse,
+    ConversationMemberResponse,
     ConversationResponse,
     CreateConversationRequest,
 )
@@ -135,3 +137,55 @@ def mark_read(
         },
     )
     return response
+
+
+@router.get(
+    "/{conversation_id}/members",
+    response_model=list[ConversationMemberResponse],
+)
+def list_conversation_members(
+    conversation_id: UUID,
+    current_user: CurrentUser,
+    service: ConversationServiceDep,
+) -> list[ConversationMemberResponse]:
+    return service.list_members(current_user.id, conversation_id)
+
+
+@router.post(
+    "/{conversation_id}/members",
+    response_model=list[ConversationMemberResponse],
+)
+def add_conversation_members(
+    conversation_id: UUID,
+    payload: AddConversationMembersRequest,
+    current_user: CurrentUser,
+    service: ConversationServiceDep,
+) -> list[ConversationMemberResponse]:
+    return service.add_members(current_user.id, conversation_id, payload)
+
+
+@router.delete(
+    "/{conversation_id}/members/{member_user_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def remove_conversation_member(
+    conversation_id: UUID,
+    member_user_id: UUID,
+    current_user: CurrentUser,
+    service: ConversationServiceDep,
+) -> Response:
+    service.remove_member(current_user.id, conversation_id, member_user_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.delete(
+    "/{conversation_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def delete_conversation(
+    conversation_id: UUID,
+    current_user: CurrentUser,
+    service: ConversationServiceDep,
+) -> Response:
+    service.delete_conversation(current_user.id, conversation_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

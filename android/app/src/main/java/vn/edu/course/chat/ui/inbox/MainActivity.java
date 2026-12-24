@@ -15,7 +15,9 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -35,9 +37,11 @@ import java.util.Map;
 import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
+import vn.edu.course.chat.data.remote.dto.UserDto;
 import vn.edu.course.chat.ui.BottomNavHelper;
 import vn.edu.course.chat.ui.SystemBarInsets;
 import vn.edu.course.chat.ui.chat.ChatActivity;
+import vn.edu.course.chat.ui.chat.ChatInfoActivity;
 import vn.edu.course.chat.ui.profile.UserProfileActivity;
 
 public class MainActivity extends AppCompatActivity {
@@ -68,9 +72,30 @@ public class MainActivity extends AppCompatActivity {
         errorPanel = findViewById(R.id.inbox_error_panel);
         activeFriendsSection = findViewById(R.id.active_friends_section);
 
-        conversationAdapter = new ConversationAdapter(this::openConversation);
+        conversationAdapter = new ConversationAdapter(
+                this::openConversation,
+                new ConversationAdapter.OnConversationSwipeActionListener() {
+                    @Override
+                    public void onDetailClick(ConversationListItemDto conversation) {
+                        openConversationDetail(conversation);
+                    }
+
+                    @Override
+                    public void onDeleteGroupClick(ConversationListItemDto conversation) {
+                        confirmDeleteGroup(conversation);
+                    }
+                }
+        );
         conversationsList.setLayoutManager(new LinearLayoutManager(this));
         conversationsList.setAdapter(conversationAdapter);
+        conversationsList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override
+            public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    conversationAdapter.closeOpenedItem();
+                }
+            }
+        });
 
         RecyclerView activeFriendsList = findViewById(R.id.active_friends_list);
         activeFriendAdapter = new ActiveFriendAdapter(this::openConversation);
@@ -162,6 +187,28 @@ public class MainActivity extends AppCompatActivity {
                 inboxViewModel.consumeIncomingMessageEvent();
             }
         });
+        inboxViewModel.getCurrentUser().observe(this, user -> {
+            if (user != null && user.id != null) {
+                conversationAdapter.setCurrentUserId(user.id);
+            }
+        });
+        inboxViewModel.getDeleteGroupSuccessRes().observe(this, messageRes -> {
+            if (messageRes != null) {
+                Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show();
+                inboxViewModel.consumeDeleteGroupSuccess();
+            }
+        });
+        inboxViewModel.getDeleteGroupError().observe(this, error -> {
+            if (error != null) {
+                Toast.makeText(
+                        this,
+                        R.string.conversation_delete_group_error,
+                        Toast.LENGTH_LONG
+                ).show();
+                inboxViewModel.consumeDeleteGroupError();
+            }
+        });
+        inboxViewModel.loadCurrentUserIfNeeded();
     }
 
     @Override
@@ -286,6 +333,76 @@ public class MainActivity extends AppCompatActivity {
                 )
         );
         startActivity(intent);
+    }
+
+    private void openConversationDetail(ConversationListItemDto conversation) {
+        if (conversation == null || conversation.id == null) {
+            return;
+        }
+        Intent intent = new Intent(this, ChatInfoActivity.class);
+        intent.putExtra(ChatInfoActivity.EXTRA_CONVERSATION_ID, conversation.id);
+        intent.putExtra(ChatInfoActivity.EXTRA_CONVERSATION_TYPE, conversation.type);
+        if (conversation.peerUser != null && conversation.peerUser.id != null) {
+            intent.putExtra(ChatInfoActivity.EXTRA_PEER_USER_ID, conversation.peerUser.id);
+        }
+        if (conversation.peerUser != null && conversation.peerUser.phone != null) {
+            intent.putExtra(ChatInfoActivity.EXTRA_PEER_PHONE, conversation.peerUser.phone);
+        }
+        if (conversation.peerUser != null && conversation.peerUser.avatarUrl != null) {
+            intent.putExtra(
+                    ChatInfoActivity.EXTRA_PEER_AVATAR_URL,
+                    conversation.peerUser.avatarUrl
+            );
+        }
+        intent.putExtra(
+                ChatInfoActivity.EXTRA_CONVERSATION_TITLE,
+                ConversationTitle.getTitle(
+                        conversation,
+                        getString(R.string.conversation_direct),
+                        getString(R.string.conversation_untitled_group)
+                )
+        );
+        startActivity(intent);
+    }
+
+    private void confirmDeleteGroup(ConversationListItemDto conversation) {
+        if (conversation == null
+                || conversation.id == null
+                || !"GROUP".equals(conversation.type)) {
+            return;
+        }
+        UserDto currentUser = inboxViewModel.getCurrentUser().getValue();
+        boolean isOwner = currentUser == null
+                || currentUser.id == null
+                || currentUser.id.equals(conversation.createdBy);
+        String groupName = ConversationTitle.getTitle(
+                conversation,
+                getString(R.string.conversation_direct),
+                getString(R.string.conversation_untitled_group)
+        );
+        new AlertDialog.Builder(this)
+                .setTitle(isOwner
+                        ? R.string.conversation_delete_group_title
+                        : R.string.conversation_leave_group_title)
+                .setMessage(getString(
+                        isOwner
+                                ? R.string.conversation_delete_group_confirm
+                                : R.string.conversation_leave_group_confirm,
+                        groupName
+                ))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(
+                        isOwner
+                                ? R.string.conversation_action_delete_group
+                                : R.string.conversation_action_leave_group,
+                        (dialog, which) -> inboxViewModel.deleteGroup(
+                                conversation.id,
+                                isOwner
+                                        ? R.string.conversation_group_deleted
+                                        : R.string.conversation_group_left
+                        )
+                )
+                .show();
     }
 
     private void playNotificationSoundIfEnabled() {

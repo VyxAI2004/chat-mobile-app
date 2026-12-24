@@ -3,8 +3,9 @@ from __future__ import annotations
 from uuid import UUID
 
 from pydantic import BaseModel
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import CursorResult, delete, select
+from sqlalchemy.orm import Session, joinedload
+from typing import Any, cast
 
 from app.models.conversation_member import ConversationMember
 
@@ -32,3 +33,21 @@ class ConversationMemberRepository(
             .order_by(ConversationMember.joined_at.asc())
         )
         return list(self.db.execute(stmt).scalars().all())
+
+    def list_with_users(self, conversation_id: UUID) -> list[ConversationMember]:
+        stmt = (
+            select(ConversationMember)
+            .options(joinedload(ConversationMember.user))
+            .where(ConversationMember.conversation_id == conversation_id)
+            .order_by(ConversationMember.joined_at.asc())
+        )
+        return list(self.db.execute(stmt).scalars().all())
+
+    def remove_member(self, conversation_id: UUID, user_id: UUID) -> bool:
+        stmt = delete(ConversationMember).where(
+            ConversationMember.conversation_id == conversation_id,
+            ConversationMember.user_id == user_id,
+        )
+        result = cast(CursorResult[Any], self.db.execute(stmt))
+        self.db.flush()
+        return result.rowcount > 0

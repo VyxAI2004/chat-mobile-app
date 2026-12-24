@@ -7,8 +7,11 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -19,20 +22,32 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import java.util.Collections;
-import java.util.List;
+import com.google.android.material.textfield.TextInputLayout;
 
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+import retrofit2.HttpException;
 import vn.edu.course.chat.ChatApp;
 import vn.edu.course.chat.R;
+import vn.edu.course.chat.data.remote.dto.ConversationMemberDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.data.remote.dto.UserDto;
+import vn.edu.course.chat.data.repository.ConversationRepository;
 import vn.edu.course.chat.ui.SystemBarInsets;
 import vn.edu.course.chat.ui.inbox.ConversationTitle;
+import vn.edu.course.chat.ui.inbox.UserSearchAdapter;
 
 public class ChatInfoActivity extends AppCompatActivity {
     public static final String EXTRA_CONVERSATION_ID = "conversation_id";
@@ -47,7 +62,12 @@ public class ChatInfoActivity extends AppCompatActivity {
 
     private ChatInfoViewModel viewModel;
     private MessageSearchAdapter searchAdapter;
+    private GroupMemberAdapter memberAdapter;
     private View searchSection;
+    private View membersSection;
+    private TextView membersLabel;
+    private ProgressBar membersProgress;
+    private RecyclerView membersList;
     private EditText searchInput;
     private ProgressBar searchProgress;
     private TextView searchEmpty;
@@ -143,6 +163,10 @@ public class ChatInfoActivity extends AppCompatActivity {
         }
 
         searchSection = findViewById(R.id.chat_info_search_section);
+        membersSection = findViewById(R.id.chat_info_members_section);
+        membersLabel = findViewById(R.id.chat_info_members_label);
+        membersProgress = findViewById(R.id.chat_info_members_progress);
+        membersList = findViewById(R.id.chat_info_members_list);
         searchInput = findViewById(R.id.chat_info_search_input);
         searchProgress = findViewById(R.id.chat_info_search_progress);
         searchEmpty = findViewById(R.id.chat_info_search_empty);
@@ -155,6 +179,13 @@ public class ChatInfoActivity extends AppCompatActivity {
         searchAdapter = new MessageSearchAdapter(this::selectSearchResult);
         searchResultsList.setLayoutManager(new LinearLayoutManager(this));
         searchResultsList.setAdapter(searchAdapter);
+
+        memberAdapter = new GroupMemberAdapter(this::confirmRemoveMember);
+        membersList.setLayoutManager(new LinearLayoutManager(this));
+        membersList.setAdapter(memberAdapter);
+        membersSection.setVisibility(groupConversation ? View.VISIBLE : View.GONE);
+        findViewById(R.id.chat_info_add_member_button).setOnClickListener(view ->
+                showAddMemberDialog());
 
         viewModel = new ViewModelProvider(this).get(ChatInfoViewModel.class);
 
@@ -211,6 +242,27 @@ public class ChatInfoActivity extends AppCompatActivity {
         });
 
         viewModel.loadMessagesIfNeeded(conversationId);
+        if (groupConversation) {
+            viewModel.getMembersLoading().observe(this, loading ->
+                    membersProgress.setVisibility(Boolean.TRUE.equals(loading)
+                            ? View.VISIBLE
+                            : View.GONE));
+            viewModel.getMembers().observe(this, loadedMembers -> renderMembers());
+            viewModel.getCurrentUserId().observe(this, userId -> renderMembers());
+            viewModel.getMemberActionSuccessRes().observe(this, messageRes -> {
+                if (messageRes != null) {
+                    Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show();
+                    viewModel.consumeMemberActionSuccess();
+                }
+            });
+            viewModel.getMemberActionError().observe(this, error -> {
+                if (error != null) {
+                    showMemberActionError(error);
+                    viewModel.consumeMemberActionError();
+                }
+            });
+            viewModel.loadMembersIfNeeded(conversationId);
+        }
     }
 
     private void applyChatTheme() {
@@ -227,6 +279,7 @@ public class ChatInfoActivity extends AppCompatActivity {
             nameView.setTextColor(theme.primaryTextColor);
             subtitleView.setTextColor(theme.secondaryTextColor);
             sectionLabelView.setTextColor(theme.secondaryTextColor);
+            membersLabel.setTextColor(theme.secondaryTextColor);
             callIcon.setColorFilter(theme.accentColor);
             searchIcon.setColorFilter(theme.accentColor);
             refreshIcon.setColorFilter(theme.accentColor);
@@ -246,6 +299,7 @@ public class ChatInfoActivity extends AppCompatActivity {
             nameView.setTextColor(onSurface);
             subtitleView.setTextColor(onSurfaceVariant);
             sectionLabelView.setTextColor(onSurfaceVariant);
+            membersLabel.setTextColor(onSurfaceVariant);
             callIcon.clearColorFilter();
             searchIcon.clearColorFilter();
             refreshIcon.clearColorFilter();
@@ -334,5 +388,158 @@ public class ChatInfoActivity extends AppCompatActivity {
                 displayTitle,
                 peerAvatarUrl
         );
+    }
+
+    private void renderMembers() {
+        List<ConversationMemberDto> loaded = viewModel.getMembers().getValue();
+        List<ConversationMemberDto> safeList = loaded == null
+                ? Collections.emptyList()
+                : loaded;
+        membersLabel.setText(getString(R.string.group_members_count_format, safeList.size()));
+        memberAdapter.setMembers(safeList, viewModel.getCurrentUserId().getValue());
+    }
+
+    private void confirmRemoveMember(ConversationMemberDto member) {
+        if (member == null || member.userId == null) {
+            return;
+        }
+        String name = member.displayName != null && !member.displayName.trim().isEmpty()
+                ? member.displayName.trim()
+                : (member.phone != null ? member.phone : "");
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.group_member_remove_title)
+                .setMessage(getString(R.string.group_member_remove_confirm, name))
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.group_member_remove, (dialog, which) ->
+                        viewModel.removeMember(
+                                currentConversationId,
+                                member.userId,
+                                R.string.group_member_removed
+                        ))
+                .show();
+    }
+
+    private void showAddMemberDialog() {
+        View content = LayoutInflater.from(this)
+                .inflate(R.layout.dialog_add_group_member, null, false);
+        TextInputLayout phoneLayout = content.findViewById(R.id.add_member_phone_layout);
+        EditText phoneInput = content.findViewById(R.id.add_member_phone_input);
+        Button searchButton = content.findViewById(R.id.add_member_search_button);
+        ProgressBar progress = content.findViewById(R.id.add_member_progress);
+        TextView emptyView = content.findViewById(R.id.add_member_empty);
+        RecyclerView resultsList = content.findViewById(R.id.add_member_results);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.group_member_add_title)
+                .setView(content)
+                .setNegativeButton(R.string.cancel, null)
+                .create();
+
+        UserSearchAdapter adapter = new UserSearchAdapter(user -> {
+            if (user == null || user.id == null) {
+                return;
+            }
+            dialog.dismiss();
+            viewModel.addMember(
+                    currentConversationId,
+                    user.id,
+                    R.string.group_member_added
+            );
+        });
+        resultsList.setLayoutManager(new LinearLayoutManager(this));
+        resultsList.setAdapter(adapter);
+
+        Runnable doSearch = () -> {
+            phoneLayout.setError(null);
+            String phonePrefix = phoneInput.getText().toString()
+                    .trim()
+                    .replaceAll("[\\s.\\-]", "");
+            if (!phonePrefix.matches("^\\+?[0-9]{3,15}$")) {
+                phoneLayout.setError(getString(R.string.search_phone_invalid));
+                return;
+            }
+            progress.setVisibility(View.VISIBLE);
+            emptyView.setVisibility(View.GONE);
+            resultsList.setVisibility(View.GONE);
+            searchButton.setEnabled(false);
+
+            Set<String> existingIds = new HashSet<>();
+            List<ConversationMemberDto> currentMembers = viewModel.getMembers().getValue();
+            if (currentMembers != null) {
+                for (ConversationMemberDto m : currentMembers) {
+                    if (m.userId != null) {
+                        existingIds.add(m.userId);
+                    }
+                }
+            }
+
+            viewModel.searchUsers(phonePrefix, new ConversationRepository.UserSearchCallback() {
+                @Override
+                public void onSuccess(List<UserDto> users) {
+                    if (!dialog.isShowing()) {
+                        return;
+                    }
+                    progress.setVisibility(View.GONE);
+                    searchButton.setEnabled(true);
+                    List<UserDto> candidates = new ArrayList<>();
+                    if (users != null) {
+                        for (UserDto user : users) {
+                            if (user.id != null && !existingIds.contains(user.id)) {
+                                candidates.add(user);
+                            }
+                        }
+                    }
+                    adapter.setUsers(candidates);
+                    if (candidates.isEmpty()) {
+                        emptyView.setText(users != null && !users.isEmpty()
+                                ? R.string.group_member_already_in_group
+                                : R.string.search_no_users);
+                        emptyView.setVisibility(View.VISIBLE);
+                        resultsList.setVisibility(View.GONE);
+                    } else {
+                        emptyView.setVisibility(View.GONE);
+                        resultsList.setVisibility(View.VISIBLE);
+                    }
+                }
+
+                @Override
+                public void onError(Throwable error) {
+                    if (!dialog.isShowing()) {
+                        return;
+                    }
+                    progress.setVisibility(View.GONE);
+                    searchButton.setEnabled(true);
+                    showMemberActionError(error);
+                }
+            });
+        };
+
+        searchButton.setOnClickListener(view -> doSearch.run());
+        phoneInput.setOnEditorActionListener((textView, actionId, event) -> {
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                doSearch.run();
+                return true;
+            }
+            return false;
+        });
+
+        dialog.show();
+    }
+
+    private void showMemberActionError(Throwable error) {
+        if (error instanceof IOException) {
+            Toast.makeText(this, R.string.login_network_error, Toast.LENGTH_LONG).show();
+        } else if (error instanceof HttpException) {
+            int code = ((HttpException) error).code();
+            if (code == 401) {
+                Toast.makeText(this, R.string.session_expired, Toast.LENGTH_LONG).show();
+            } else if (code == 403) {
+                Toast.makeText(this, R.string.group_member_owner_only, Toast.LENGTH_LONG).show();
+            } else {
+                Toast.makeText(this, R.string.group_member_action_error, Toast.LENGTH_LONG).show();
+            }
+        } else {
+            Toast.makeText(this, R.string.group_member_action_error, Toast.LENGTH_LONG).show();
+        }
     }
 }

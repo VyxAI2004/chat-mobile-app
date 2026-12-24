@@ -11,7 +11,9 @@ import java.util.Collections;
 import java.util.List;
 
 import vn.edu.course.chat.ChatApp;
+import vn.edu.course.chat.data.remote.dto.ConversationMemberDto;
 import vn.edu.course.chat.data.remote.dto.MessageDto;
+import vn.edu.course.chat.data.remote.dto.UserDto;
 import vn.edu.course.chat.data.repository.ConversationRepository;
 
 public class ChatInfoViewModel extends AndroidViewModel {
@@ -21,8 +23,15 @@ public class ChatInfoViewModel extends AndroidViewModel {
             new MutableLiveData<>(Collections.emptyList());
     private final MutableLiveData<Throwable> error = new MutableLiveData<>();
     private final MutableLiveData<Boolean> searchExpanded = new MutableLiveData<>(false);
+    private final MutableLiveData<Boolean> membersLoading = new MutableLiveData<>(false);
+    private final MutableLiveData<List<ConversationMemberDto>> members =
+            new MutableLiveData<>(Collections.emptyList());
+    private final MutableLiveData<String> currentUserId = new MutableLiveData<>();
+    private final MutableLiveData<Throwable> memberActionError = new MutableLiveData<>();
+    private final MutableLiveData<Integer> memberActionSuccessRes = new MutableLiveData<>();
     private String searchQuery = "";
     private boolean requestStarted;
+    private boolean membersRequestStarted;
 
     public ChatInfoViewModel(@NonNull Application application) {
         super(application);
@@ -43,6 +52,34 @@ public class ChatInfoViewModel extends AndroidViewModel {
 
     public LiveData<Boolean> getSearchExpanded() {
         return searchExpanded;
+    }
+
+    public LiveData<Boolean> getMembersLoading() {
+        return membersLoading;
+    }
+
+    public LiveData<List<ConversationMemberDto>> getMembers() {
+        return members;
+    }
+
+    public LiveData<String> getCurrentUserId() {
+        return currentUserId;
+    }
+
+    public LiveData<Throwable> getMemberActionError() {
+        return memberActionError;
+    }
+
+    public LiveData<Integer> getMemberActionSuccessRes() {
+        return memberActionSuccessRes;
+    }
+
+    public void consumeMemberActionError() {
+        memberActionError.setValue(null);
+    }
+
+    public void consumeMemberActionSuccess() {
+        memberActionSuccessRes.setValue(null);
     }
 
     public String getSearchQuery() {
@@ -86,5 +123,100 @@ public class ChatInfoViewModel extends AndroidViewModel {
                     }
                 }
         );
+    }
+
+    public void loadMembersIfNeeded(String conversationId) {
+        if (!membersRequestStarted) {
+            loadMembers(conversationId);
+        }
+    }
+
+    public void loadMembers(String conversationId) {
+        if (conversationId == null || conversationId.trim().isEmpty()) {
+            return;
+        }
+        membersRequestStarted = true;
+        membersLoading.setValue(true);
+        if (currentUserId.getValue() == null) {
+            conversationRepository.getCurrentUser(new ConversationRepository.UserCallback() {
+                @Override
+                public void onSuccess(UserDto user) {
+                    currentUserId.postValue(user.id);
+                }
+
+                @Override
+                public void onError(Throwable ignored) {
+                }
+            });
+        }
+        conversationRepository.getConversationMembers(
+                conversationId,
+                new ConversationRepository.MembersCallback() {
+                    @Override
+                    public void onSuccess(List<ConversationMemberDto> result) {
+                        membersLoading.postValue(false);
+                        members.postValue(result);
+                    }
+
+                    @Override
+                    public void onError(Throwable requestError) {
+                        membersLoading.postValue(false);
+                        memberActionError.postValue(requestError);
+                    }
+                }
+        );
+    }
+
+    public void addMember(String conversationId, String userId, int successMessageRes) {
+        if (conversationId == null || userId == null) {
+            return;
+        }
+        membersLoading.setValue(true);
+        conversationRepository.addConversationMembers(
+                conversationId,
+                Collections.singletonList(userId),
+                new ConversationRepository.MembersCallback() {
+                    @Override
+                    public void onSuccess(List<ConversationMemberDto> result) {
+                        membersLoading.postValue(false);
+                        members.postValue(result);
+                        memberActionSuccessRes.postValue(successMessageRes);
+                    }
+
+                    @Override
+                    public void onError(Throwable requestError) {
+                        membersLoading.postValue(false);
+                        memberActionError.postValue(requestError);
+                    }
+                }
+        );
+    }
+
+    public void removeMember(String conversationId, String userId, int successMessageRes) {
+        if (conversationId == null || userId == null) {
+            return;
+        }
+        membersLoading.setValue(true);
+        conversationRepository.removeConversationMember(
+                conversationId,
+                userId,
+                new ConversationRepository.ActionCallback() {
+                    @Override
+                    public void onSuccess() {
+                        memberActionSuccessRes.postValue(successMessageRes);
+                        loadMembers(conversationId);
+                    }
+
+                    @Override
+                    public void onError(Throwable requestError) {
+                        membersLoading.postValue(false);
+                        memberActionError.postValue(requestError);
+                    }
+                }
+        );
+    }
+
+    public void searchUsers(String phonePrefix, ConversationRepository.UserSearchCallback callback) {
+        conversationRepository.searchUsers(phonePrefix, callback);
     }
 }

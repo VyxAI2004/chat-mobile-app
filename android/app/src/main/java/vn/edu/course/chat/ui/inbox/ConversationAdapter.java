@@ -1,8 +1,13 @@
 package vn.edu.course.chat.ui.inbox;
 
+import android.annotation.SuppressLint;
 import android.view.LayoutInflater;
+import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.ViewParent;
+import android.widget.Button;
 import android.widget.ImageView;
 import android.widget.TextView;
 
@@ -26,10 +31,35 @@ import vn.edu.course.chat.ui.call.CallLogFormatter;
 public final class ConversationAdapter
         extends RecyclerView.Adapter<ConversationAdapter.ConversationViewHolder> {
     private final OnConversationClickListener clickListener;
+    private final OnConversationSwipeActionListener swipeActionListener;
     private final List<ConversationListItemDto> conversations = new ArrayList<>();
+    private String currentUserId;
+    private String openedConversationId;
+    private View openedForeground;
 
     public ConversationAdapter(OnConversationClickListener clickListener) {
+        this(clickListener, null);
+    }
+
+    public ConversationAdapter(
+            OnConversationClickListener clickListener,
+            OnConversationSwipeActionListener swipeActionListener
+    ) {
         this.clickListener = clickListener;
+        this.swipeActionListener = swipeActionListener;
+    }
+
+    public void setCurrentUserId(String userId) {
+        this.currentUserId = userId;
+        notifyDataSetChanged();
+    }
+
+    public void closeOpenedItem() {
+        if (openedForeground != null) {
+            openedForeground.animate().translationX(0f).setDuration(150).start();
+            openedForeground = null;
+        }
+        openedConversationId = null;
     }
 
     @NonNull
@@ -49,8 +79,130 @@ public final class ConversationAdapter
             int position
     ) {
         ConversationListItemDto conversation = conversations.get(position);
-        holder.bind(conversation);
-        holder.itemView.setOnClickListener(view -> clickListener.onConversationClick(conversation));
+        holder.bind(conversation, currentUserId);
+        bindSwipeBehavior(holder, conversation);
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private void bindSwipeBehavior(
+            ConversationViewHolder holder,
+            ConversationListItemDto conversation
+    ) {
+        View foreground = holder.foreground;
+        View swipeActions = holder.swipeActions;
+        foreground.animate().cancel();
+        if (openedForeground == foreground) {
+            openedForeground = null;
+        }
+        boolean isOpened = conversation.id != null
+                && conversation.id.equals(openedConversationId);
+        if (isOpened) {
+            openedForeground = foreground;
+            swipeActions.post(() -> {
+                if (conversation.id.equals(openedConversationId)) {
+                    foreground.setTranslationX(-getRevealWidth(swipeActions));
+                }
+            });
+        } else {
+            foreground.setTranslationX(0f);
+        }
+
+        holder.detailButton.setOnClickListener(view -> {
+            closeOpenedItem();
+            if (swipeActionListener != null) {
+                swipeActionListener.onDetailClick(conversation);
+            }
+        });
+        holder.deleteButton.setOnClickListener(view -> {
+            closeOpenedItem();
+            if (swipeActionListener != null) {
+                swipeActionListener.onDeleteGroupClick(conversation);
+            }
+        });
+
+        int touchSlop = ViewConfiguration.get(foreground.getContext()).getScaledTouchSlop();
+        foreground.setOnTouchListener(new View.OnTouchListener() {
+            private float downRawX;
+            private float downRawY;
+            private float startTranslationX;
+            private boolean dragging;
+
+            @Override
+            public boolean onTouch(View view, MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downRawX = event.getRawX();
+                        downRawY = event.getRawY();
+                        startTranslationX = view.getTranslationX();
+                        dragging = false;
+                        if (openedForeground != null && openedForeground != view) {
+                            closeOpenedItem();
+                        }
+                        return true;
+                    case MotionEvent.ACTION_MOVE: {
+                        float dx = event.getRawX() - downRawX;
+                        float dy = event.getRawY() - downRawY;
+                        if (!dragging && Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy)) {
+                            dragging = true;
+                            ViewParent parent = view.getParent();
+                            if (parent != null) {
+                                parent.requestDisallowInterceptTouchEvent(true);
+                            }
+                        }
+                        if (dragging) {
+                            float maxReveal = getRevealWidth(swipeActions);
+                            float targetX = Math.max(-maxReveal, Math.min(0f, startTranslationX + dx));
+                            view.setTranslationX(targetX);
+                            return true;
+                        }
+                        return false;
+                    }
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL: {
+                        ViewParent parent = view.getParent();
+                        if (parent != null) {
+                            parent.requestDisallowInterceptTouchEvent(false);
+                        }
+                        if (dragging) {
+                            float maxReveal = getRevealWidth(swipeActions);
+                            boolean shouldOpen = view.getTranslationX() < -maxReveal * 0.35f;
+                            float targetX = shouldOpen ? -maxReveal : 0f;
+                            view.animate().translationX(targetX).setDuration(150).start();
+                            if (shouldOpen) {
+                                openedConversationId = conversation.id;
+                                openedForeground = view;
+                            } else if (openedForeground == view) {
+                                openedConversationId = null;
+                                openedForeground = null;
+                            }
+                            dragging = false;
+                            return true;
+                        }
+                        if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                            if (view.getTranslationX() < -1f) {
+                                closeOpenedItem();
+                            } else {
+                                clickListener.onConversationClick(conversation);
+                            }
+                        }
+                        return true;
+                    }
+                    default:
+                        return false;
+                }
+            }
+        });
+    }
+
+    private float getRevealWidth(View swipeActions) {
+        int measured = swipeActions.getWidth();
+        if (measured > 0) {
+            return measured;
+        }
+        float density = swipeActions.getResources().getDisplayMetrics().density;
+        boolean hasDelete = swipeActions.findViewById(R.id.conversation_action_delete)
+                .getVisibility() == View.VISIBLE;
+        return (hasDelete ? 182f : 88f) * density;
     }
 
     @Override
@@ -59,6 +211,8 @@ public final class ConversationAdapter
     }
 
     public void setConversations(List<ConversationListItemDto> items) {
+        openedForeground = null;
+        openedConversationId = null;
         conversations.clear();
         conversations.addAll(items);
         notifyDataSetChanged();
@@ -68,7 +222,17 @@ public final class ConversationAdapter
         void onConversationClick(ConversationListItemDto conversation);
     }
 
+    public interface OnConversationSwipeActionListener {
+        void onDetailClick(ConversationListItemDto conversation);
+
+        void onDeleteGroupClick(ConversationListItemDto conversation);
+    }
+
     static final class ConversationViewHolder extends RecyclerView.ViewHolder {
+        final View foreground;
+        final View swipeActions;
+        final Button detailButton;
+        final Button deleteButton;
         private final TextView avatarInitials;
         private final ImageView avatarImage;
         private final View onlineDot;
@@ -79,6 +243,10 @@ public final class ConversationAdapter
 
         ConversationViewHolder(@NonNull View itemView) {
             super(itemView);
+            foreground = itemView.findViewById(R.id.conversation_foreground);
+            swipeActions = itemView.findViewById(R.id.conversation_swipe_actions);
+            detailButton = itemView.findViewById(R.id.conversation_action_detail);
+            deleteButton = itemView.findViewById(R.id.conversation_action_delete);
             avatarInitials = itemView.findViewById(R.id.conversation_avatar_initials);
             avatarImage = itemView.findViewById(R.id.conversation_avatar_image);
             onlineDot = itemView.findViewById(R.id.conversation_online_dot);
@@ -88,7 +256,16 @@ public final class ConversationAdapter
             unreadCount = itemView.findViewById(R.id.conversation_unread_count);
         }
 
-        void bind(ConversationListItemDto conversation) {
+        void bind(ConversationListItemDto conversation, String currentUserId) {
+            boolean isGroup = "GROUP".equals(conversation.type);
+            deleteButton.setVisibility(isGroup ? View.VISIBLE : View.GONE);
+            if (isGroup) {
+                boolean isOwner = currentUserId == null
+                        || currentUserId.equals(conversation.createdBy);
+                deleteButton.setText(isOwner
+                        ? R.string.conversation_action_delete_group
+                        : R.string.conversation_action_leave_group);
+            }
             String conversationName = ConversationTitle.getTitle(
                     conversation,
                     itemView.getContext().getString(R.string.conversation_direct),
@@ -100,7 +277,7 @@ public final class ConversationAdapter
                     .getAvatarLoader()
                     .loadAvatar(avatarUrl, avatarImage, avatarInitials);
             onlineDot.setVisibility(
-                    "GROUP".equals(conversation.type) ? View.GONE : View.VISIBLE
+                    isGroup ? View.GONE : View.VISIBLE
             );
             title.setText(ConversationTitle.getDisplayTitle(
                     conversation,

@@ -9,7 +9,9 @@ from app.core.logger import service_boundary
 from app.core.unit_of_work import UnitOfWork
 from app.models.conversation import Conversation
 from app.schemas.dto.conversation import (
+    AddConversationMembersRequest,
     ConversationListItemResponse,
+    ConversationMemberResponse,
     ConversationPeerResponse,
     ConversationResponse,
     CreateConversationRequest,
@@ -108,6 +110,142 @@ class ConversationService(
         with self.uow:
             conversation = self._get_for_user_or_404(conversation_id, user_id)
             return ConversationResponse.model_validate(conversation)
+
+    @service_boundary("List conversation members")
+    def list_members(
+        self, current_user_id: UUID, conversation_id: UUID
+    ) -> list[ConversationMemberResponse]:
+        with self.uow:
+            self._get_for_user_or_404(conversation_id, current_user_id)
+            return self._build_member_responses(conversation_id)
+
+    @service_boundary("Add conversation members")
+    def add_members(
+        self,
+        current_user_id: UUID,
+        conversation_id: UUID,
+        payload: AddConversationMembersRequest,
+    ) -> list[ConversationMemberResponse]:
+        with self.uow:
+            conversation = self._get_for_user_or_404(
+                conversation_id, current_user_id
+            )
+            if conversation.type is not ConversationType.GROUP:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Only group conversations support adding members",
+                )
+            found = self.uow.users.get_multi(
+                filters={"id__in": payload.member_ids},
+                limit=len(payload.member_ids),
+            )
+            if len(found) != len(payload.member_ids):
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="User not found",
+                )
+            for member_id in payload.member_ids:
+                if not self.uow.conversation_members.is_member(
+                    conversation_id, member_id
+                ):
+                    self._add_member(
+                        conversation_id,
+                        member_id,
+                        ConversationMemberRole.MEMBER,
+                    )
+            return self._build_member_responses(conversation_id)
+
+    @service_boundary("Remove conversation member")
+    def remove_member(
+        self,
+        current_user_id: UUID,
+        conversation_id: UUID,
+        target_user_id: UUID,
+    ) -> None:
+        with self.uow:
+            conversation = self._get_for_user_or_404(
+                conversation_id, current_user_id
+            )
+            if conversation.type is not ConversationType.GROUP:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Only group conversations support removing members",
+                )
+            current_membership = self.uow.conversation_members.get_membership(
+                conversation_id, current_user_id
+            )
+            target_membership = self.uow.conversation_members.get_membership(
+                conversation_id, target_user_id
+            )
+            if target_membership is None:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail="Member not found",
+                )
+            if target_membership.role is ConversationMemberRole.OWNER:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Group owner cannot be removed",
+                )
+            if (
+                current_user_id != target_user_id
+                and (
+                    current_membership is None
+                    or current_membership.role is not ConversationMemberRole.OWNER
+                )
+            ):
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Only group owner can remove other members",
+                )
+            self.uow.conversation_members.remove_member(
+                conversation_id, target_user_id
+            )
+
+    @service_boundary("Delete or leave group conversation")
+    def delete_conversation(
+        self, current_user_id: UUID, conversation_id: UUID
+    ) -> None:
+        with self.uow:
+            conversation = self._get_for_user_or_404(
+                conversation_id, current_user_id
+            )
+            if conversation.type is not ConversationType.GROUP:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Only group conversations can be deleted",
+                )
+            membership = self.uow.conversation_members.get_membership(
+                conversation_id, current_user_id
+            )
+            if (
+                membership is not None
+                and membership.role is ConversationMemberRole.OWNER
+            ):
+                self.uow.conversations.hard_delete(conversation_id)
+            else:
+                self.uow.conversation_members.remove_member(
+                    conversation_id, current_user_id
+                )
+
+    def _build_member_responses(
+        self, conversation_id: UUID
+    ) -> list[ConversationMemberResponse]:
+        members = self.uow.conversation_members.list_with_users(conversation_id)
+        responses: list[ConversationMemberResponse] = []
+        for member in members:
+            user = member.user
+            responses.append(
+                ConversationMemberResponse(
+                    user_id=member.user_id,
+                    phone=user.phone if user is not None else None,
+                    display_name=user.display_name if user is not None else "",
+                    avatar_url=user.avatar_url if user is not None else None,
+                    role=member.role,
+                    joined_at=member.joined_at,
+                )
+            )
+        return responses
 
     def _create_direct(
         self, current_user_id: UUID, payload: CreateConversationRequest

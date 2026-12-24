@@ -5,7 +5,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from app.shared.enums import ConversationType
+from app.shared.enums import ConversationMemberRole, ConversationType
 
 from .message import MessageResponse
 
@@ -71,3 +71,33 @@ class ConversationListItemResponse(ConversationResponse):
     last_message: MessageResponse | None = None
     unread_count: int = 0
     peer_user: ConversationPeerResponse | None = None
+
+
+class ConversationMemberResponse(BaseModel):
+    user_id: UUID
+    phone: str | None = None
+    display_name: str
+    avatar_url: str | None = None
+    role: ConversationMemberRole
+    joined_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AddConversationMembersRequest(BaseModel):
+    member_ids: list[UUID] = Field(min_length=1)
+
+    model_config = ConfigDict(extra="forbid")
+
+    @field_validator("member_ids", mode="before")
+    @classmethod
+    def deduplicate_member_ids(cls, value: object) -> object:
+        if isinstance(value, (list, tuple)):
+            seen: set[object] = set()
+            unique: list[object] = []
+            for item in value:
+                if item not in seen:
+                    seen.add(item)
+                    unique.append(item)
+            return unique
+        return value

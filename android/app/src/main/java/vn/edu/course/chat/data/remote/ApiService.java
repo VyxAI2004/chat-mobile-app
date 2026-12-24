@@ -6,6 +6,7 @@ import okhttp3.MultipartBody;
 import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.http.Body;
+import retrofit2.http.DELETE;
 import retrofit2.http.GET;
 import retrofit2.http.Multipart;
 import retrofit2.http.PATCH;
@@ -14,9 +15,11 @@ import retrofit2.http.Part;
 import retrofit2.http.Path;
 import retrofit2.http.Query;
 import retrofit2.http.Streaming;
+import vn.edu.course.chat.data.remote.dto.AddGroupMembersRequestDto;
 import vn.edu.course.chat.data.remote.dto.AuthResponseDto;
 import vn.edu.course.chat.data.remote.dto.ChangePasswordRequestDto;
 import vn.edu.course.chat.data.remote.dto.ConversationListItemDto;
+import vn.edu.course.chat.data.remote.dto.ConversationMemberDto;
 import vn.edu.course.chat.data.remote.dto.ConversationResponseDto;
 import vn.edu.course.chat.data.remote.dto.CreateDirectConversationRequestDto;
 import vn.edu.course.chat.data.remote.dto.CreateGroupConversationRequestDto;
@@ -66,6 +69,28 @@ public interface ApiService {
     Call<MarkReadResponseDto> markConversationRead(
             @Path("conversationId") String conversationId,
             @Body MarkReadRequestDto request
+    );
+
+    @GET("api/conversations/{conversationId}/members")
+    Call<List<ConversationMemberDto>> getConversationMembers(
+            @Path("conversationId") String conversationId
+    );
+
+    @POST("api/conversations/{conversationId}/members")
+    Call<List<ConversationMemberDto>> addConversationMembers(
+            @Path("conversationId") String conversationId,
+            @Body AddGroupMembersRequestDto request
+    );
+
+    @DELETE("api/conversations/{conversationId}/members/{memberUserId}")
+    Call<Void> removeConversationMember(
+            @Path("conversationId") String conversationId,
+            @Path("memberUserId") String memberUserId
+    );
+
+    @DELETE("api/conversations/{conversationId}")
+    Call<Void> deleteConversation(
+            @Path("conversationId") String conversationId
     );
 
     @POST("api/conversations/{conversationId}/messages")

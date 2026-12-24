@@ -29,6 +29,8 @@ public class InboxViewModel extends AndroidViewModel {
     private final MutableLiveData<MessageDto> incomingMessageEvent = new MutableLiveData<>();
     private final MutableLiveData<UserDto> currentUser = new MutableLiveData<>();
     private final MutableLiveData<Throwable> profileError = new MutableLiveData<>();
+    private final MutableLiveData<Throwable> deleteGroupError = new MutableLiveData<>();
+    private final MutableLiveData<Integer> deleteGroupSuccessRes = new MutableLiveData<>();
     private boolean requestStarted;
     private boolean profileRequestStarted;
     private boolean refreshInFlight;
@@ -81,6 +83,43 @@ public class InboxViewModel extends AndroidViewModel {
 
     public void consumeProfileError() {
         profileError.setValue(null);
+    }
+
+    public LiveData<Throwable> getDeleteGroupError() {
+        return deleteGroupError;
+    }
+
+    public void consumeDeleteGroupError() {
+        deleteGroupError.setValue(null);
+    }
+
+    public LiveData<Integer> getDeleteGroupSuccessRes() {
+        return deleteGroupSuccessRes;
+    }
+
+    public void consumeDeleteGroupSuccess() {
+        deleteGroupSuccessRes.setValue(null);
+    }
+
+    public void deleteGroup(String conversationId, int successMessageRes) {
+        if (conversationId == null || conversationId.trim().isEmpty()) {
+            return;
+        }
+        conversationRepository.deleteConversation(
+                conversationId,
+                new ConversationRepository.ActionCallback() {
+                    @Override
+                    public void onSuccess() {
+                        deleteGroupSuccessRes.postValue(successMessageRes);
+                        refreshConversations(false);
+                    }
+
+                    @Override
+                    public void onError(Throwable requestError) {
+                        deleteGroupError.postValue(requestError);
+                    }
+                }
+        );
     }
 
     public String getSearchQuery() {

@@ -1,7 +1,5 @@
 package vn.edu.course.chat.ui.profile;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
@@ -41,7 +39,6 @@ public class UserProfileActivity extends AppCompatActivity {
     private TextView avatarInitials;
     private ImageView avatarImage;
     private TextView languageValue;
-    private TextView soundValue;
     private View profileForm;
     private View errorPanel;
     private ProgressBar progressBar;
@@ -63,7 +60,6 @@ public class UserProfileActivity extends AppCompatActivity {
         avatarInitials = findViewById(R.id.profile_avatar_initials);
         avatarImage = findViewById(R.id.profile_avatar_image);
         languageValue = findViewById(R.id.settings_language_value);
-        soundValue = findViewById(R.id.settings_sound_value);
         BottomNavHelper.attach(
                 this,
                 findViewById(R.id.profile_bottom_nav),
@@ -105,26 +101,12 @@ public class UserProfileActivity extends AppCompatActivity {
                 openEditProfile(false));
         findViewById(R.id.settings_password_row).setOnClickListener(view ->
                 openEditProfile(true));
-        findViewById(R.id.profile_qr_button).setOnClickListener(view -> showContactCardDialog());
-        findViewById(R.id.settings_sound_row).setOnClickListener(view ->
-                showNotificationSoundDialog());
-        findViewById(R.id.settings_blocked_row).setOnClickListener(view -> Toast.makeText(
-                this, R.string.feature_coming_soon, Toast.LENGTH_SHORT
-        ).show());
 
         SwitchMaterial presenceSwitch = findViewById(R.id.settings_presence_switch);
         presenceSwitch.setChecked(appPreferences.isShowActivityEnabled());
         presenceSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (buttonView.isPressed()) {
                 appPreferences.setShowActivityEnabled(isChecked);
-            }
-        });
-
-        SwitchMaterial notificationsSwitch = findViewById(R.id.settings_notifications_switch);
-        notificationsSwitch.setChecked(appPreferences.isNotificationsEnabled());
-        notificationsSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
-            if (buttonView.isPressed()) {
-                appPreferences.setNotificationsEnabled(isChecked);
             }
         });
 
@@ -147,7 +129,6 @@ public class UserProfileActivity extends AppCompatActivity {
             }
         });
 
-        updateSoundSummary();
         updateLanguageSummary();
         findViewById(R.id.settings_language_row).setOnClickListener(view -> showLanguageDialog());
 
@@ -180,80 +161,6 @@ public class UserProfileActivity extends AppCompatActivity {
         int currentNightMode = getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK;
         return currentNightMode == Configuration.UI_MODE_NIGHT_YES;
-    }
-
-    private void updateSoundSummary() {
-        boolean silent = AppPreferences.SOUND_SILENT.equals(
-                appPreferences.getNotificationSoundMode()
-        );
-        soundValue.setText(silent
-                ? R.string.settings_sound_silent
-                : R.string.settings_default_value);
-    }
-
-    private void showNotificationSoundDialog() {
-        String[] labels = new String[]{
-                getString(R.string.settings_default_value),
-                getString(R.string.settings_sound_silent)
-        };
-        String[] modes = new String[]{
-                AppPreferences.SOUND_DEFAULT,
-                AppPreferences.SOUND_SILENT
-        };
-        int checkedIndex = AppPreferences.SOUND_SILENT.equals(
-                appPreferences.getNotificationSoundMode()
-        ) ? 1 : 0;
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.settings_notification_sound)
-                .setSingleChoiceItems(labels, checkedIndex, (dialog, which) -> {
-                    dialog.dismiss();
-                    appPreferences.setNotificationSoundMode(modes[which]);
-                    updateSoundSummary();
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
-    }
-
-    private void showContactCardDialog() {
-        UserDto user = profileViewModel.getProfile().getValue();
-        if (user == null) {
-            return;
-        }
-        String phone = user.phone == null ? "" : user.phone;
-        String statusLine = user.statusText != null && !user.statusText.trim().isEmpty()
-                ? "\n" + user.statusText.trim()
-                : "";
-        String details = user.displayName + "\n" + phone + statusLine;
-
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.profile_share_title)
-                .setMessage(details)
-                .setNeutralButton(R.string.profile_copy_phone, (dialog, which) -> {
-                    ClipboardManager clipboard =
-                            (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                    if (clipboard != null && !phone.isEmpty()) {
-                        clipboard.setPrimaryClip(ClipData.newPlainText("phone", phone));
-                        Toast.makeText(
-                                this,
-                                R.string.profile_phone_copied,
-                                Toast.LENGTH_SHORT
-                        ).show();
-                    }
-                })
-                .setPositiveButton(R.string.profile_share_contact, (dialog, which) -> {
-                    Intent shareIntent = new Intent(Intent.ACTION_SEND);
-                    shareIntent.setType("text/plain");
-                    shareIntent.putExtra(
-                            Intent.EXTRA_TEXT,
-                            getString(R.string.profile_share_message, user.displayName, phone)
-                    );
-                    startActivity(Intent.createChooser(
-                            shareIntent,
-                            getString(R.string.profile_share_contact)
-                    ));
-                })
-                .setNegativeButton(R.string.cancel, null)
-                .show();
     }
 
     private void updateLanguageSummary() {
