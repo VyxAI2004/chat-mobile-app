@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     DB_HOST: str
     DB_PORT: int
     DB_NAME: str
+    DB_SSLMODE: str = ""
 
     # Security & CORS
     FRONTEND_URL: str
@@ -76,6 +77,7 @@ class Settings(BaseSettings):
 
     @property
     def DATABASE_URL(self) -> str:
+        query = {"sslmode": self.DB_SSLMODE} if self.DB_SSLMODE else {}
         return URL.create(
             "postgresql+psycopg",
             username=self.DB_USER,
@@ -83,6 +85,7 @@ class Settings(BaseSettings):
             host=self.DB_HOST,
             port=self.DB_PORT,
             database=self.DB_NAME,
+            query=query,
         ).render_as_string(hide_password=False)
 
     model_config = SettingsConfigDict(
