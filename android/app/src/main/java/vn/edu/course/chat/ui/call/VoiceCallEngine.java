@@ -3,6 +3,7 @@ package vn.edu.course.chat.ui.call;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFormat;
 import android.media.AudioManager;
 import android.media.AudioRecord;
@@ -11,12 +12,16 @@ import android.media.MediaRecorder;
 import android.media.audiofx.AcousticEchoCanceler;
 import android.media.audiofx.AutomaticGainControl;
 import android.media.audiofx.NoiseSuppressor;
+import android.os.Build;
 import android.util.Base64;
+import android.util.Log;
 
+import java.util.List;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 
 public final class VoiceCallEngine {
+    private static final String TAG = "VoiceCallEngine";
     private static final int SAMPLE_RATE = 16000;
     private static final int FRAME_BYTES = 1280; // 40ms @ 16kHz 16-bit mono
 
@@ -54,7 +59,7 @@ public final class VoiceCallEngine {
 
         if (audioManager != null) {
             audioManager.setMode(AudioManager.MODE_IN_COMMUNICATION);
-            audioManager.setSpeakerphoneOn(speakerOn);
+            applySpeakerRouting(speakerOn);
         }
 
         int minRecBuffer = AudioRecord.getMinBufferSize(
@@ -63,14 +68,15 @@ public final class VoiceCallEngine {
                 AudioFormat.ENCODING_PCM_16BIT
         );
         int recBufferSize = Math.max(minRecBuffer, FRAME_BYTES * 4);
-        audioRecord = new AudioRecord(
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                recBufferSize
-        );
-        if (audioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
+        audioRecord = createAudioRecord(MediaRecorder.AudioSource.VOICE_COMMUNICATION, recBufferSize);
+        if (audioRecord == null || audioRecord.getState() != AudioRecord.STATE_INITIALIZED) {
+            if (audioRecord != null) {
+                audioRecord.release();
+            }
+            Log.w(TAG, "VOICE_COMMUNICATION AudioRecord failed, falling back to MIC.");
+            audioRecord = createAudioRecord(MediaRecorder.AudioSource.MIC, recBufferSize);
+        }
+        if (audioRecord != null && audioRecord.getState() == AudioRecord.STATE_INITIALIZED) {
             int sessionId = audioRecord.getAudioSessionId();
             if (AcousticEchoCanceler.isAvailable()) {
                 echoCanceler = AcousticEchoCanceler.create(sessionId);
@@ -143,8 +149,44 @@ public final class VoiceCallEngine {
     public void setSpeakerphoneOn(boolean speakerOn) {
         this.speakerOn = speakerOn;
         if (audioManager != null && running) {
-            audioManager.setSpeakerphoneOn(speakerOn);
+            applySpeakerRouting(speakerOn);
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private AudioRecord createAudioRecord(int source, int bufferSize) {
+        try {
+            return new AudioRecord(
+                    source,
+                    SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferSize
+            );
+        } catch (IllegalArgumentException error) {
+            Log.w(TAG, "AudioRecord creation failed for source=" + source, error);
+            return null;
+        }
+    }
+
+    private void applySpeakerRouting(boolean enabled) {
+        if (audioManager == null) {
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (enabled) {
+                List<AudioDeviceInfo> devices = audioManager.getAvailableCommunicationDevices();
+                for (AudioDeviceInfo device : devices) {
+                    if (device.getType() == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER) {
+                        audioManager.setCommunicationDevice(device);
+                        return;
+                    }
+                }
+            } else {
+                audioManager.clearCommunicationDevice();
+            }
+        }
+        audioManager.setSpeakerphoneOn(enabled);
     }
 
     public synchronized void stop() {
@@ -179,7 +221,7 @@ public final class VoiceCallEngine {
             audioTrack = null;
         }
         if (audioManager != null) {
-            audioManager.setSpeakerphoneOn(false);
+            applySpeakerRouting(false);
             audioManager.setMode(AudioManager.MODE_NORMAL);
         }
     }
